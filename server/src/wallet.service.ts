@@ -48,22 +48,46 @@ export class WalletService {
   }
 
   async config(userId: string) {
-    const r = await this.db.query(
-      "select count(*)::int as n from ledger where user_id=$1 and kind='ad_reward' and created_at >= date_trunc('day', now())",
-      [userId],
-    );
+    const [usage, settings] = await Promise.all([
+      this.db.query(
+        "select count(*)::int as n from ledger where user_id=$1 and kind='ad_reward' and created_at >= date_trunc('day', now())",
+        [userId],
+      ),
+      this.db.query('select usd_to_iqd, min_withdraw_iqd, updated_at from app_settings where id=1'),
+    ]);
+    if (!settings.rowCount) throw new Error('app_settings is not initialized; apply server/schema.sql');
+    const rate = Number(settings.rows[0].usd_to_iqd);
+    const minIqd = Number(settings.rows[0].min_withdraw_iqd);
     return {
-      minWithdrawMicro: Number(process.env.MIN_WITHDRAW_MICRO || 1000000),
-      userSharePercent: Number(process.env.USER_SHARE_PERCENT || 25),
-      adRewardMicro: Number(process.env.AD_REWARD_MICRO || 2000),
-      maxAdsPerDay: Number(process.env.MAX_ADS_PER_DAY || 30),
-      adsToday: r.rows[0].n,
+      usdToIqd: rate,
+      minWithdrawIqd: minIqd,
+      minWithdrawMicro: Math.ceil((minIqd / rate) * 1_000_000),
+      exchangeRateUpdatedAt: settings.rows[0].updated_at,
+      userSharePercent: Number(process.env.USER_SHARE_PERCENT || 30),
+      adRewardMicro: 0,
+      maxAdsPerDay: 0,
+      adsToday: usage.rows[0].n,
     };
+  }
+
+  async updateExchangeRate(rate: number) {
+    const r = await this.db.query(
+      'update app_settings set usd_to_iqd=$1, updated_at=now() where id=1 returning usd_to_iqd, min_withdraw_iqd, updated_at',
+      [rate],
+    );
+    if (!r.rowCount) throw new Error('app_settings is not initialized; apply server/schema.sql');
+    return r.rows[0];
+  }
+
+  private async minimumWithdrawalMicro() {
+    const r = await this.db.query('select usd_to_iqd, min_withdraw_iqd from app_settings where id=1');
+    if (!r.rowCount) throw new Error('app_settings is not initialized; apply server/schema.sql');
+    return Math.ceil((Number(r.rows[0].min_withdraw_iqd) / Number(r.rows[0].usd_to_iqd)) * 1_000_000);
   }
 
   // ---------- السحب ----------
   async requestWithdrawal(userId: string, amount: number, method: string, destination: string) {
-    const min = Number(process.env.MIN_WITHDRAW_MICRO || 1000000);
+    const min = await this.minimumWithdrawalMicro();
     if (amount < min) throw new BadRequestException('below minimum');
     if (!WITHDRAW_METHODS.includes(method)) throw new BadRequestException('bad method');
     if (!/^\+?[0-9A-Za-z@._-]{5,40}$/.test(destination)) throw new BadRequestException('bad destination');
