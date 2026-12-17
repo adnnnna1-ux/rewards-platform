@@ -10,10 +10,29 @@ import 'state/wallet_state.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp();
-  await MobileAds.instance.initialize();
+
+  // Firebase and ads are external services. A missing project configuration
+  // must not prevent the application shell from opening.
+  try {
+    await Firebase.initializeApp();
+  } on FirebaseException catch (error) {
+    debugPrint('Firebase initialization skipped: ${error.code} - ${error.message}');
+  } catch (error) {
+    debugPrint('Firebase initialization failed: $error');
+  }
+
+  try {
+    await MobileAds.instance.initialize();
+  } catch (error) {
+    debugPrint('Mobile Ads initialization skipped: $error');
+  }
+
   final api = ApiClient();
-  await api.loadTokens();
+  try {
+    await api.loadTokens();
+  } catch (error) {
+    debugPrint('Stored session could not be loaded: $error');
+  }
 
   runApp(MultiProvider(
     providers: [
