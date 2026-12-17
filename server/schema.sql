@@ -48,3 +48,14 @@ create table withdrawals (
   updated_at timestamptz not null default now()
 );
 create index withdrawals_status_idx on withdrawals(status, created_at);
+
+
+-- إعدادات العملة والسحب: تُدار من لوحة الإدارة.
+create table if not exists app_settings (
+  id integer primary key default 1 check (id = 1),
+  usd_to_iqd integer not null check (usd_to_iqd between 500 and 10000),
+  min_withdraw_iqd integer not null default 10000 check (min_withdraw_iqd >= 10000),
+  updated_at timestamptz not null default now()
+);
+insert into app_settings(id, usd_to_iqd, min_withdraw_iqd)
+values (1, 1300, 10000) on conflict (id) do nothing;
