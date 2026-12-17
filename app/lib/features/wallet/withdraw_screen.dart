@@ -119,7 +119,7 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
         Text('سحب الأرباح', style: Theme.of(context).textTheme.headlineSmall),
         const SizedBox(height: 4),
         Text('رصيدك ${Fmt.usd(w.balance)} (تقريباً ${Fmt.iqd(w.balance, rate: w.settings?.usdToIqd)})', style: TextStyle(color: cs.outline)),
-        Text('الحد الأدنى ${Fmt.iqd(min)} • سعر الصرف: 1$ = ${w.settings?.usdToIqd ?? 1300} د.ع', style: TextStyle(color: cs.outline, fontSize: 12)),
+        Text('الحد الأدنى ${Fmt.iqd(min, rate: w.settings?.usdToIqd)} • سعر الصرف: 1$ = ${w.settings?.usdToIqd ?? 1300} د.ع', style: TextStyle(color: cs.outline, fontSize: 12)),
         const SectionTitle('اختر طريقة الاستلام'),
         Wrap(
           spacing: 8,
