@@ -12,7 +12,7 @@ class RewardsApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'مهام وأرباح',
+      title: 'مكسب – MAKSAAB',
       debugShowCheckedModeBanner: false,
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar')],
@@ -23,7 +23,7 @@ class RewardsApp extends StatelessWidget {
       ],
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
-      themeMode: ThemeMode.system,
+      themeMode: ThemeMode.dark,
       home: Consumer<AuthState>(
         builder: (_, auth, __) {
           switch (auth.status) {
