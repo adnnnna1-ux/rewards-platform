@@ -85,6 +85,9 @@ export class AdminController {
   @Get('withdrawals')
   list(@Query('status') status = 'pending') { return this.wallet.listByStatus(status); }
 
+  @Get('settings')
+  settings() { return this.wallet.adminSettings(); }
+
   @Post('settings/exchange-rate')
   updateExchangeRate(@Body() d: ExchangeRateDto) { return this.wallet.updateExchangeRate(d.usdToIqd); }
 
