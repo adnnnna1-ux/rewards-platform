@@ -18,6 +18,9 @@ class WithdrawDto {
   @IsIn(WITHDRAW_METHODS) method: string;
   @IsString() @Length(5, 40) destination: string;
 }
+class ExchangeRateDto {
+  @IsInt() @Min(500) @Max(10000) usdToIqd: number;
+}
 class NoteDto {
   @IsOptional() @IsString() @Length(0, 200) note?: string;
 }
@@ -81,6 +84,9 @@ export class AdminController {
 
   @Get('withdrawals')
   list(@Query('status') status = 'pending') { return this.wallet.listByStatus(status); }
+
+  @Post('settings/exchange-rate')
+  updateExchangeRate(@Body() d: ExchangeRateDto) { return this.wallet.updateExchangeRate(d.usdToIqd); }
 
   @Post('withdrawals/:id/approve')
   approve(@Param('id', ParseUUIDPipe) id: string) { return this.wallet.approve(id); }
