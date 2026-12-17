@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.env
+*.log
+.DS_Store
+
+# Flutter
+app/.dart_tool/
+app/build/
+app/.flutter-plugins*
+app/android/app/google-services.json
+app/android/key.properties
+app/android/local.properties
+*.jks
+*.keystore
