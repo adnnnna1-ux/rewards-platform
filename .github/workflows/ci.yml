@@ -28,5 +28,18 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+      # The repository currently contains Flutter source but no Android platform folder.
+      # Generate the standard Android runner before dependency, analysis and APK checks.
+      - name: Generate Android project
+        run: flutter create --platforms=android --org com.maksaab --project-name maksaab .
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
+      - name: Build test APK
+        run: flutter build apk --debug
+      - name: Upload test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: maksaab-test-apk
+          path: app/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
