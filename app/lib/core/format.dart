@@ -9,8 +9,8 @@ class Fmt {
     return '$sign\$${a < 1 ? a.toStringAsFixed(4) : a.toStringAsFixed(2)}';
   }
 
-  static String iqd(num micro) {
-    final n = (micro / 1e6 * AppConfig.usdToIqd).round();
+  static String iqd(num micro, {int? rate}) {
+    final n = (micro / 1e6 * (rate ?? AppConfig.usdToIqd)).round();
     return '${NumberFormat.decimalPattern('en').format(n)} د.ع';
   }
 
