@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// الهوية: أزرق اللازورد (طابوق بابل المزجّج) + ذهبي للمكافآت.
+/// MAKSAAB brand palette: obsidian, midnight navy and emerald.
 class Palette {
-  static const lapis = Color(0xFF123C73);
-  static const lapisDeep = Color(0xFF0B2548);
-  static const gold = Color(0xFFF2B84B);
-  static const ok = Color(0xFF1E9E6A);
-  static const warn = Color(0xFFD9922B);
-  static const bad = Color(0xFFD64545);
+  static const obsidian = Color(0xFF080D16);
+  static const navy = Color(0xFF101B2D);
+  static const navyCard = Color(0xFF17243A);
+  static const emerald = Color(0xFF10B981);
+  static const emeraldDeep = Color(0xFF047857);
+  static const mint = Color(0xFF6EE7B7);
+  static const gold = Color(0xFFF4C76B);
+  static const ok = Color(0xFF10B981);
+  static const warn = Color(0xFFF59E0B);
+  static const bad = Color(0xFFEF4444);
 }
 
 class AppTheme {
@@ -18,9 +22,13 @@ class AppTheme {
   static ThemeData _build(Brightness b) {
     final dark = b == Brightness.dark;
     final scheme = ColorScheme.fromSeed(
-      seedColor: Palette.lapis,
+      seedColor: Palette.emerald,
       brightness: b,
-      surface: dark ? const Color(0xFF111B2C) : Colors.white,
+      surface: dark ? Palette.navy : Colors.white,
+    ).copyWith(
+      primary: Palette.emerald,
+      secondary: Palette.mint,
+      tertiary: Palette.gold,
     );
     final base = ThemeData(brightness: b).textTheme;
     final body = GoogleFonts.tajawalTextTheme(base);
@@ -36,9 +44,10 @@ class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
+      brightness: b,
       colorScheme: scheme,
       textTheme: text,
-      scaffoldBackgroundColor: dark ? const Color(0xFF0A1424) : const Color(0xFFF1F5FA),
+      scaffoldBackgroundColor: dark ? Palette.obsidian : const Color(0xFFF3F7F5),
       appBarTheme: AppBarTheme(
         centerTitle: false,
         backgroundColor: Colors.transparent,
@@ -46,27 +55,38 @@ class AppTheme {
         scrolledUnderElevation: 0,
         titleTextStyle: text.titleLarge?.copyWith(color: scheme.onSurface, fontSize: 22),
       ),
+      cardTheme: CardThemeData(
+        color: dark ? Palette.navy : Colors.white,
+        elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        margin: EdgeInsets.zero,
+      ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
+          backgroundColor: Palette.emeraldDeep,
+          foregroundColor: Colors.white,
           minimumSize: const Size.fromHeight(54),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           textStyle: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: dark ? const Color(0xFF16233A) : const Color(0xFFEAF0F7),
+        fillColor: dark ? Palette.navyCard : const Color(0xFFEAF1ED),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: scheme.primary, width: 1.6),
+          borderSide: const BorderSide(color: Palette.emerald, width: 1.6),
         ),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        height: 68,
-        backgroundColor: scheme.surface,
-        indicatorColor: Palette.gold.withOpacity(dark ? 0.25 : 0.35),
+        height: 70,
+        backgroundColor: dark ? Palette.navy : Colors.white,
+        indicatorColor: Palette.emerald.withOpacity(dark ? 0.22 : 0.15),
+        labelTextStyle: WidgetStatePropertyAll(
+          text.labelSmall?.copyWith(fontWeight: FontWeight.w700),
+        ),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
