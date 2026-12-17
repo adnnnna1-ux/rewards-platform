@@ -146,7 +146,7 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Container(
                 height: 190,
                 decoration: const BoxDecoration(
-                  gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Palette.lapis, Palette.lapisDeep]),
+                  gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Palette.emeraldDeep, Palette.navy]),
                 ),
                 child: Stack(
                   children: [
