@@ -70,6 +70,12 @@ export class WalletService {
     };
   }
 
+  async adminSettings() {
+    const r = await this.db.query('select usd_to_iqd, min_withdraw_iqd, updated_at from app_settings where id=1');
+    if (!r.rowCount) throw new Error('app_settings is not initialized; apply server/schema.sql');
+    return r.rows[0];
+  }
+
   async updateExchangeRate(rate: number) {
     const r = await this.db.query(
       'update app_settings set usd_to_iqd=$1, updated_at=now() where id=1 returning usd_to_iqd, min_withdraw_iqd, updated_at',
