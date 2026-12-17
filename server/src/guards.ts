@@ -26,9 +26,11 @@ export class JwtGuard implements CanActivate {
 @Injectable()
 export class AdminGuard implements CanActivate {
   canActivate(ctx: ExecutionContext) {
+    const configured = process.env.ADMIN_API_KEY || '';
+    if (configured.length < 32) throw new ForbiddenException('admin access is not configured');
     const key = String(ctx.switchToHttp().getRequest().headers['x-admin-key'] || '');
     const a = createHash('sha256').update(key).digest();
-    const b = createHash('sha256').update(process.env.ADMIN_API_KEY!).digest();
+    const b = createHash('sha256').update(configured).digest();
     if (!timingSafeEqual(a, b)) throw new ForbiddenException();
     return true;
   }
