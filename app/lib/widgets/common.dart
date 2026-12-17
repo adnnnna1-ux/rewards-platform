@@ -95,7 +95,7 @@ class BalanceCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(24),
       child: Container(
         decoration: const BoxDecoration(
-          gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Palette.lapis, Palette.lapisDeep]),
+          gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Palette.emeraldDeep, Palette.navy]),
         ),
         child: Stack(
           children: [
@@ -140,7 +140,7 @@ class BalanceCard extends StatelessWidget {
                       onPressed: reached ? onWithdraw : null,
                       style: FilledButton.styleFrom(
                         backgroundColor: Palette.gold,
-                        foregroundColor: Palette.lapisDeep,
+                        foregroundColor: Palette.obsidian,
                         disabledBackgroundColor: Colors.white.withOpacity(0.12),
                         disabledForegroundColor: Colors.white38,
                       ),
@@ -165,7 +165,7 @@ class StatusPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final (label, color) = switch (status) {
       'pending' => ('قيد المراجعة', Palette.warn),
-      'approved' => ('تمت الموافقة', Palette.lapis),
+      'approved' => ('تمت الموافقة', Colors.lightBlue),
       'paid' => ('تم الدفع', Palette.ok),
       'rejected' => ('مرفوض', Palette.bad),
       _ => (status, Colors.grey),
