@@ -38,13 +38,20 @@ class AppSettings {
   final int adRewardMicro;
   final int maxAdsPerDay;
   final int adsToday;
-  AppSettings(this.minWithdrawMicro, this.userSharePercent, this.adRewardMicro, this.maxAdsPerDay, this.adsToday);
+  final int usdToIqd;
+  final int minWithdrawIqd;
+  final String exchangeRateUpdatedAt;
+  AppSettings(this.minWithdrawMicro, this.userSharePercent, this.adRewardMicro, this.maxAdsPerDay, this.adsToday,
+      this.usdToIqd, this.minWithdrawIqd, this.exchangeRateUpdatedAt);
   factory AppSettings.fromJson(Map<String, dynamic> j) => AppSettings(
         (j['minWithdrawMicro'] as num).toInt(),
         (j['userSharePercent'] as num).toInt(),
         (j['adRewardMicro'] as num).toInt(),
         (j['maxAdsPerDay'] as num).toInt(),
         (j['adsToday'] as num).toInt(),
+        (j['usdToIqd'] as num).toInt(),
+        (j['minWithdrawIqd'] as num).toInt(),
+        j['exchangeRateUpdatedAt'] as String,
       );
   int get adsLeft => (maxAdsPerDay - adsToday).clamp(0, maxAdsPerDay);
 }
