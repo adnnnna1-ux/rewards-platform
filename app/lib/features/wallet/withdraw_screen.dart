@@ -59,7 +59,7 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
     } else if (amount == null) {
       err = 'اكتب المبلغ المراد سحبه.';
     } else if (amount < min) {
-      err = 'الحد الأدنى للسحب ${Fmt.usd(min)}';
+      err = 'الحد الأدنى للسحب ${Fmt.iqd(context.read<WalletState>().settings?.minWithdrawMicro ?? min)}';
     } else if (amount > w.balance) {
       err = 'المبلغ أكبر من رصيدك (${Fmt.usd(w.balance)})';
     }
@@ -118,7 +118,8 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
       children: [
         Text('سحب الأرباح', style: Theme.of(context).textTheme.headlineSmall),
         const SizedBox(height: 4),
-        Text('رصيدك ${Fmt.usd(w.balance)}  •  الحد الأدنى ${Fmt.usd(min)}', style: TextStyle(color: cs.outline)),
+        Text('رصيدك ${Fmt.usd(w.balance)} (تقريباً ${Fmt.iqd(w.balance)})', style: TextStyle(color: cs.outline)),
+        Text('الحد الأدنى ${Fmt.iqd(min)} • سعر الصرف: 1$ = ${w.settings?.usdToIqd ?? 1300} د.ع', style: TextStyle(color: cs.outline, fontSize: 12)),
         const SectionTitle('اختر طريقة الاستلام'),
         Wrap(
           spacing: 8,
@@ -156,7 +157,7 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
         ),
         const SizedBox(height: 8),
         Row(children: [
-          ActionChip(label: const Text('الحد الأدنى'), onPressed: () => _amount.text = (min / 1e6).toStringAsFixed(2)),
+          ActionChip(label: const Text('الحد الأدنى'), onPressed: () => _amount.text = (min / 1e6).toStringAsFixed(4)),
           const SizedBox(width: 8),
           ActionChip(label: const Text('كل الرصيد'), onPressed: () => _amount.text = (w.balance / 1e6).toStringAsFixed(4)),
         ]),
