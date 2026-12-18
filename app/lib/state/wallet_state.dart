@@ -14,6 +14,7 @@ class WalletState extends ChangeNotifier {
   String? error;
 
   int get balance => user?.balanceMicro ?? 0;
+  double? get rate => settings?.usdToIqd;
 
   Future<void> load() async {
     loading = true;
@@ -34,21 +35,6 @@ class WalletState extends ChangeNotifier {
     history = me.$2;
     settings = await api.getConfig();
     withdrawals = await api.getWithdrawals();
-  }
-
-  /// بعد مشاهدة الإعلان، السيرفر يستلم التأكيد من غوغل خلال ثوانٍ. ننتظر ظهور الرصيد.
-  Future<bool> waitForCredit(int before) async {
-    for (var i = 0; i < 7; i++) {
-      await Future.delayed(const Duration(seconds: 2));
-      try {
-        await _fetch();
-        notifyListeners();
-        if (balance > before) return true;
-      } on ApiException {
-        // نكمل المحاولة
-      }
-    }
-    return false;
   }
 
   Future<void> withdraw(int amountMicro, String method, String destination) async {

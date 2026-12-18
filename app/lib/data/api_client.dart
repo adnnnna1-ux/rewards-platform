@@ -89,19 +89,20 @@ class ApiClient {
     await _storage.deleteAll();
   }
 
+  /// طلبات متزامنة تشترك بنفس عملية التجديد (التوكن يُستهلك مرة واحدة بالسيرفر).
   Future<bool> _refreshTokens() {
-    return _refreshing ??= () async {
-      try {
-        if (_refresh == null) return false;
-        final r = await _plain.post('/auth/refresh', data: {'refreshToken': _refresh});
-        await _save(r.data['accessToken'], r.data['refreshToken']);
-        return true;
-      } catch (_) {
-        return false;
-      } finally {
-        _refreshing = null;
-      }
-    }();
+    if (_refresh == null) return Future.value(false);
+    return _refreshing ??= _doRefresh().whenComplete(() => _refreshing = null);
+  }
+
+  Future<bool> _doRefresh() async {
+    try {
+      final r = await _plain.post('/auth/refresh', data: {'refreshToken': _refresh});
+      await _save(r.data['accessToken'], r.data['refreshToken']);
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   static String _extractMessage(DioException e) {

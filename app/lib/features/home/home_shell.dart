@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../state/ads_state.dart';
 import '../../state/wallet_state.dart';
 import '../profile/profile_screen.dart';
 import '../tasks/tasks_screen.dart';
@@ -21,7 +20,6 @@ class _HomeShellState extends State<HomeShell> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<WalletState>().load();
-      context.read<AdsState>().load();
     });
   }
 

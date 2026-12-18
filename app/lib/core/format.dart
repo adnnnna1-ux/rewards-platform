@@ -1,5 +1,4 @@
 import 'package:intl/intl.dart';
-import 'config.dart';
 
 class Fmt {
   static String usd(num micro) {
@@ -9,9 +8,17 @@ class Fmt {
     return '$sign\$${a < 1 ? a.toStringAsFixed(4) : a.toStringAsFixed(2)}';
   }
 
-  static String iqd(num micro, {int? rate}) {
-    final n = (micro / 1e6 * (rate ?? AppConfig.usdToIqd)).round();
+  /// المكافئ بالدينار بسعر صرف يأتي من الخادم. بدون سعر موثّق لا يُعرض شيء.
+  static String? iqd(num micro, double? rate) {
+    if (rate == null || rate <= 0) return null;
+    final n = (micro / 1e6 * rate).round();
     return '${NumberFormat.decimalPattern('en').format(n)} د.ع';
+  }
+
+  /// "10,000 د.ع ($7.50)" أو "$7.50" إذا لا يوجد سعر صرف.
+  static String both(num micro, double? rate) {
+    final d = iqd(micro, rate);
+    return d == null ? usd(micro) : '$d (${usd(micro)})';
   }
 
   static String date(String iso) {
@@ -37,8 +44,6 @@ class Fmt {
 
   static String kind(String k) {
     switch (k) {
-      case 'ad_reward':
-        return 'مكافأة إعلان';
       case 'offer':
         return 'مهمة مكتملة';
       case 'offer_reversal':

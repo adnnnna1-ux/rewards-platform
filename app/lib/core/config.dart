@@ -1,15 +1,6 @@
 class AppConfig {
   /// شغّل بـ: flutter run --dart-define=API_URL=https://api.example.com
   static const baseUrl = String.fromEnvironment('API_URL', defaultValue: 'https://YOUR_DOMAIN');
-
-  /// المعرّف الافتراضي هو معرّف اختبار من غوغل. بدّله بمعرّفك قبل النشر.
-  static const rewardedAdUnit = String.fromEnvironment(
-    'REWARDED_AD_UNIT',
-    defaultValue: 'ca-app-pub-3940256099942544/5224354917',
-  );
-
-  /// سعر تقريبي للعرض فقط
-  static const usdToIqd = 1500;
 }
 
 class Methods {

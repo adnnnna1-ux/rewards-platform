@@ -81,9 +81,18 @@ class StarPatternPainter extends CustomPainter {
 
 /// العنصر المميز بالتطبيق: بطاقة الرصيد بنقش النجمة الثمانية.
 class BalanceCard extends StatelessWidget {
-  const BalanceCard({super.key, required this.balanceMicro, required this.minMicro, this.onWithdraw});
+  const BalanceCard({
+    super.key,
+    required this.balanceMicro,
+    required this.minMicro,
+    this.usdToIqd,
+    this.rateDate,
+    this.onWithdraw,
+  });
   final int balanceMicro;
   final int minMicro;
+  final double? usdToIqd;
+  final String? rateDate;
   final VoidCallback? onWithdraw;
 
   @override
@@ -91,6 +100,7 @@ class BalanceCard extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final reached = minMicro > 0 && balanceMicro >= minMicro;
     final progress = minMicro <= 0 ? 0.0 : (balanceMicro / minMicro).clamp(0.0, 1.0);
+    final iqd = Fmt.iqd(balanceMicro, usdToIqd);
     return ClipRRect(
       borderRadius: BorderRadius.circular(24),
       child: Container(
@@ -105,7 +115,7 @@ class BalanceCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('رصيدك الحالي', style: text.bodyLarge?.copyWith(color: Colors.white70)),
+                  Text('رصيدك المتاح', style: text.bodyLarge?.copyWith(color: Colors.white70)),
                   const SizedBox(height: 6),
                   TweenAnimationBuilder<double>(
                     tween: Tween<double>(begin: 0, end: balanceMicro.toDouble()),
@@ -116,7 +126,9 @@ class BalanceCard extends StatelessWidget {
                       style: text.displaySmall?.copyWith(color: Palette.gold, fontWeight: FontWeight.w700, fontSize: 44),
                     ),
                   ),
-                  Text('≈ ${Fmt.iqd(balanceMicro)}', style: text.bodyMedium?.copyWith(color: Colors.white60)),
+                  if (iqd != null) Text('≈ $iqd', style: text.bodyMedium?.copyWith(color: Colors.white60)),
+                  if (iqd != null && rateDate != null)
+                    Text('سعر الصرف بتاريخ $rateDate', style: text.bodySmall?.copyWith(color: Colors.white38)),
                   const SizedBox(height: 18),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(8),
@@ -130,8 +142,8 @@ class BalanceCard extends StatelessWidget {
                   const SizedBox(height: 8),
                   Text(
                     reached
-                        ? 'وصلت للحد الأدنى. يمكنك السحب الآن.'
-                        : 'بقي ${Fmt.usd(minMicro - balanceMicro)} للوصول إلى الحد الأدنى للسحب (${Fmt.usd(minMicro)})',
+                        ? 'وصلت للحد الأدنى. يمكنك طلب السحب الآن.'
+                        : 'الحد الأدنى للسحب: ${Fmt.both(minMicro, usdToIqd)}',
                     style: text.bodySmall?.copyWith(color: Colors.white70),
                   ),
                   if (onWithdraw != null) ...[
@@ -144,7 +156,7 @@ class BalanceCard extends StatelessWidget {
                         disabledBackgroundColor: Colors.white.withOpacity(0.12),
                         disabledForegroundColor: Colors.white38,
                       ),
-                      child: const Text('اسحب أرباحك'),
+                      child: const Text('اطلب السحب'),
                     ),
                   ],
                 ],
