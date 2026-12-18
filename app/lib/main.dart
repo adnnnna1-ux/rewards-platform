@@ -11,23 +11,33 @@ import 'state/wallet_state.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  try {
-    if (!AppConfig.demo) await Firebase.initializeApp();
-    final ApiClient api = AppConfig.demo ? DemoApiClient() : ApiClient();
-    await api.loadTokens();
+  // Demo mode must show the app immediately and must never wait for Firebase
+  // or secure storage. This makes the preview usable on a clean device.
+  if (AppConfig.demo) {
+    runApp(_buildApp(DemoApiClient()));
+    return;
+  }
 
-    runApp(MultiProvider(
-      providers: [
-        ChangeNotifierProvider(create: (_) => AuthState(api)..init()),
-        ChangeNotifierProvider(create: (_) => WalletState(api)),
-      ],
-      child: const RewardsApp(),
-    ));
+  try {
+    await Firebase.initializeApp();
+    final api = ApiClient();
+    await api.loadTokens();
+    runApp(_buildApp(api));
   } catch (error, stackTrace) {
     debugPrint('MAKSAAB startup failed: $error');
     debugPrintStack(stackTrace: stackTrace);
     runApp(_StartupErrorApp(message: error.toString()));
   }
+}
+
+Widget _buildApp(ApiClient api) {
+  return MultiProvider(
+    providers: [
+      ChangeNotifierProvider(create: (_) => AuthState(api)..init()),
+      ChangeNotifierProvider(create: (_) => WalletState(api)),
+    ],
+    child: const RewardsApp(),
+  );
 }
 
 class _StartupErrorApp extends StatelessWidget {
@@ -59,7 +69,7 @@ class _StartupErrorApp extends StatelessWidget {
                     ),
                     const SizedBox(height: 10),
                     const Text(
-                      'حدث خطأ أثناء تهيئة التطبيق. يرجى التأكد من إعدادات Firebase والاتصال ثم إعادة المحاولة.',
+                      'حدث خطأ أثناء تهيئة التطبيق. أعد المحاولة بعد التحقق من الإعدادات والاتصال.',
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 12),
