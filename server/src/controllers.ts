@@ -18,9 +18,6 @@ class WithdrawDto {
   @IsIn(WITHDRAW_METHODS) method: string;
   @IsString() @Length(5, 40) destination: string;
 }
-class ExchangeRateDto {
-  @IsInt() @Min(500) @Max(10000) usdToIqd: number;
-}
 class NoteDto {
   @IsOptional() @IsString() @Length(0, 200) note?: string;
 }
@@ -47,7 +44,7 @@ export class UserController {
   me(@Req() req: any) { return this.wallet.me(req.userId); }
 
   @Get('config')
-  config(@Req() req: any) { return this.wallet.config(req.userId); }
+  config() { return this.wallet.config(); }
 
   @Throttle({ default: { limit: 3, ttl: 60000 } })
   @Post('withdrawals')
@@ -64,12 +61,6 @@ export class UserController {
 export class PostbackController {
   constructor(private pb: PostbackService) {}
 
-  @Get('admob')
-  async admob(@Req() req: any) {
-    await this.pb.admob(req.originalUrl.split('?')[1] || '');
-    return 'OK';
-  }
-
   @Get('offerwall/:provider')
   async offerwall(@Param('provider') provider: string, @Query() q: Record<string, string>) {
     await this.pb.offerwall(provider, q);
@@ -84,12 +75,6 @@ export class AdminController {
 
   @Get('withdrawals')
   list(@Query('status') status = 'pending') { return this.wallet.listByStatus(status); }
-
-  @Get('settings')
-  settings() { return this.wallet.adminSettings(); }
-
-  @Post('settings/exchange-rate')
-  updateExchangeRate(@Body() d: ExchangeRateDto) { return this.wallet.updateExchangeRate(d.usdToIqd); }
 
   @Post('withdrawals/:id/approve')
   approve(@Param('id', ParseUUIDPipe) id: string) { return this.wallet.approve(id); }
