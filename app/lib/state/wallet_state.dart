@@ -26,9 +26,15 @@ class WalletState extends ChangeNotifier {
       await _fetch();
     } on ApiException catch (e) {
       error = e.message;
+    } catch (e, stackTrace) {
+      // Never leave the home screen spinning forever on an unexpected error.
+      debugPrint('MAKSAAB wallet load failed: $e');
+      debugPrintStack(stackTrace: stackTrace);
+      error = 'صار خطأ أثناء تحميل البيانات. اضغط إعادة المحاولة.';
+    } finally {
+      loading = false;
+      notifyListeners();
     }
-    loading = false;
-    notifyListeners();
   }
 
   Future<void> _fetch() async {
