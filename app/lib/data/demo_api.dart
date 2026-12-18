@@ -31,7 +31,7 @@ class DemoApiClient extends ApiClient {
       );
 
   @override
-  Future<AppSettings> getConfig() async => AppSettings(7500000, 30, 1310.0, '2026-12-18 (تجريبي)');
+  Future<AppSettings> getConfig() async => AppSettings(7500000, 25, 1310.0, '2026-12-18 (تجريبي)');
 
   @override
   Future<List<Withdrawal>> getWithdrawals() async => List<Withdrawal>.of(_withdrawals);
