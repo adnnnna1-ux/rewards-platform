@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// MAKSAAB identity: azure blue with gold reward accents.
 class Palette {
@@ -31,17 +30,10 @@ class AppTheme {
       secondary: Palette.gold,
       tertiary: Palette.azureSoft,
     );
-    final base = ThemeData(brightness: b).textTheme;
-    final body = GoogleFonts.tajawalTextTheme(base);
-    final text = body.copyWith(
-      displayLarge: GoogleFonts.reemKufi(textStyle: body.displayLarge),
-      displayMedium: GoogleFonts.reemKufi(textStyle: body.displayMedium),
-      displaySmall: GoogleFonts.reemKufi(textStyle: body.displaySmall),
-      headlineLarge: GoogleFonts.reemKufi(textStyle: body.headlineLarge),
-      headlineMedium: GoogleFonts.reemKufi(textStyle: body.headlineMedium),
-      headlineSmall: GoogleFonts.reemKufi(textStyle: body.headlineSmall),
-      titleLarge: GoogleFonts.reemKufi(textStyle: body.titleLarge),
-    );
+
+    // Use Android's bundled system fonts. Never download fonts during startup:
+    // an offline device must still render the first screen immediately.
+    final text = ThemeData(brightness: b).textTheme;
 
     return ThemeData(
       useMaterial3: true,
