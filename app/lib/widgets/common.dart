@@ -105,7 +105,7 @@ class BalanceCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(24),
       child: Container(
         decoration: const BoxDecoration(
-          gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Palette.emeraldDeep, Palette.navy]),
+          gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Palette.azureDeep, Palette.azure]),
         ),
         child: Stack(
           children: [
@@ -152,7 +152,7 @@ class BalanceCard extends StatelessWidget {
                       onPressed: reached ? onWithdraw : null,
                       style: FilledButton.styleFrom(
                         backgroundColor: Palette.gold,
-                        foregroundColor: Palette.obsidian,
+                        foregroundColor: Palette.darkBackground,
                         disabledBackgroundColor: Colors.white.withOpacity(0.12),
                         disabledForegroundColor: Colors.white38,
                       ),
