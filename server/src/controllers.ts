@@ -38,13 +38,16 @@ export class AuthController {
 @Controller()
 @UseGuards(JwtGuard)
 export class UserController {
-  constructor(private wallet: WalletService) {}
+  constructor(private wallet: WalletService, private pb: PostbackService) {}
 
   @Get('me')
   me(@Req() req: any) { return this.wallet.me(req.userId); }
 
   @Get('config')
   config() { return this.wallet.config(); }
+
+  @Get('offerwalls')
+  offerwalls(@Req() req: any) { return this.pb.listProviders(req.userId); }
 
   @Throttle({ default: { limit: 3, ttl: 60000 } })
   @Post('withdrawals')
@@ -62,8 +65,8 @@ export class PostbackController {
   constructor(private pb: PostbackService) {}
 
   @Get('offerwall/:provider')
-  async offerwall(@Param('provider') provider: string, @Query() q: Record<string, string>) {
-    await this.pb.offerwall(provider, q);
+  async offerwall(@Param('provider') provider: string, @Query() q: Record<string, unknown>, @Req() req: any) {
+    await this.pb.offerwall(provider, q, String(req.originalUrl).split('?')[1] || '');
     return 'OK';
   }
 }

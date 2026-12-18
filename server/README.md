@@ -8,15 +8,20 @@
 ## Firebase (تسجيل الدخول بالهاتف)
 فعّل Phone Auth، ونزّل Service Account JSON وحطه كسطر واحد بـ `FIREBASE_SERVICE_ACCOUNT`.
 
-## مزودو العروض (Offerwalls / استبيانات)
-- الرابط: `GET /postback/offerwall/<provider>` بالحقول `user_id, tx_id, revenue_usd, sig[, status]`.
-- التوقيع HMAC-SHA256 على `user_id|tx_id|revenue_usd` بالسر `OFFERWALL_SECRET_<PROVIDER>`.
-  عدّل أسماء الحقول وصيغة التوقيع داخل `src/postback.service.ts` حسب توثيق كل مزود.
-- لا تضف مزوداً قبل توثيق موافقته الكتابية على الحوافز النقدية وتغطيته للعراق.
-- لا يوجد مسار مكافأة نقدية من AdMob على هذا الخادم (انظر `docs/PRODUCT_SPEC.md`).
+## مزودو العروض والاستبيانات
+يُضاف أي مزود بمتغيرات بيئة `OFFERWALL_<ID>_*` بدون تغيير الكود (انظر `.env.example`).
 
-## الإعدادات المعروضة بالتطبيق
-`GET /config` يرجع: الحد الأدنى للسحب، نسبة المستخدم، وسعر الصرف مع تاريخه (من `USD_IQD_RATE` و`USD_IQD_RATE_DATE`).
+1. سجّل كناشر عند المزود واحصل على **موافقة كتابية** على: دعم العراق، السماح بالمكافآت النقدية، شروط الدفع لك.
+2. ضع رابط الـ postback عنده: `https://YOUR_DOMAIN/postback/offerwall/<id>`
+3. ضبط أسماء الحقول (`_PARAMS`) وطريقة التوقيع (`_SIG_MODE`) حسب توثيقه.
+4. فعّل بـ `OFFERWALL_<ID>_ENABLED=true` فيظهر بالتطبيق تلقائياً (`GET /offerwalls`).
+
+لا يوجد مسار مكافأة نقدية من AdMob على هذا الخادم (`docs/PRODUCT_SPEC.md`).
+
+## النقاط العامة للتطبيق
+- `POST /auth/login` و `POST /auth/refresh`
+- `GET /me` و `GET /config` و `GET /offerwalls`
+- `POST /withdrawals` و `GET /withdrawals`
 
 ## الإدارة (تُرسل header: `x-admin-key`)
 - `GET  /admin/withdrawals?status=pending`
