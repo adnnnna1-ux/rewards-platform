@@ -43,4 +43,4 @@ A rejection returns the reserved amount to the user's wallet in the same databas
 - No payment provider is integrated by these endpoints. Approval and marking paid are manual admin actions, not automatic transfers.
 - Do not advertise any withdrawal method as instantly available until a provider agreement, payout process, reconciliation, and device-level tests are complete.
 - The app does not grant cash for AdMob rewarded ads. Cash tasks must remain unavailable until an offer provider explicitly approves Iraq and cash incentives.
-- The displayed 30% is a target share of distributable net revenue, not a guaranteed earning rate or a share of gross advertiser spend.
+- The displayed 25% is a target share of distributable net revenue, not a guaranteed earning rate or a share of gross advertiser spend.
