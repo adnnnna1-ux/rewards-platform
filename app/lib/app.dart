@@ -23,7 +23,7 @@ class RewardsApp extends StatelessWidget {
       ],
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
-      themeMode: ThemeMode.dark,
+      themeMode: ThemeMode.system,
       home: Consumer<AuthState>(
         builder: (_, auth, __) {
           switch (auth.status) {
