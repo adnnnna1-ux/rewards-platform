@@ -55,7 +55,7 @@ export class WalletService {
     const rate = Number(process.env.USD_IQD_RATE);
     return {
       minWithdrawMicro: Number(process.env.MIN_WITHDRAW_MICRO || 7500000),
-      userSharePercent: Number(process.env.USER_SHARE_PERCENT || 30),
+      userSharePercent: Number(process.env.USER_SHARE_PERCENT || 25),
       usdToIqd: Number.isFinite(rate) && rate > 0 ? rate : null,
       rateDate: process.env.USD_IQD_RATE_DATE || null,
     };
