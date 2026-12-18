@@ -146,7 +146,7 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Container(
                 height: 190,
                 decoration: const BoxDecoration(
-                  gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Palette.azureDeep, Palette.azure]),
+                  gradient: LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Palette.emeraldDeep, Palette.navy]),
                 ),
                 child: Stack(
                   children: [
@@ -157,9 +157,9 @@ class _LoginScreenState extends State<LoginScreen> {
                         mainAxisAlignment: MainAxisAlignment.end,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('وقتك له قيمة', style: text.headlineMedium?.copyWith(color: Palette.gold, fontWeight: FontWeight.w700)),
+                          Text('مكسب', style: text.headlineMedium?.copyWith(color: Palette.gold, fontWeight: FontWeight.w700)),
                           const SizedBox(height: 6),
-                          Text('أنجز المهام المعتمدة وتابع رصيدك وطلبات السحب من مكان واحد.',
+                          Text('وقتك له قيمة. أكمل المهام المعتمدة واطلب سحب أرباحك.',
                               style: text.bodyMedium?.copyWith(color: Colors.white70)),
                         ],
                       ),
