@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
+import 'core/config.dart';
 import 'core/theme.dart';
 import 'features/auth/login_screen.dart';
 import 'features/home/home_shell.dart';
@@ -24,6 +25,9 @@ class RewardsApp extends StatelessWidget {
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: ThemeMode.system,
+      builder: (context, child) => AppConfig.demo
+          ? Banner(message: 'DEMO', location: BannerLocation.topStart, child: child ?? const SizedBox.shrink())
+          : (child ?? const SizedBox.shrink()),
       home: Consumer<AuthState>(
         builder: (_, auth, __) {
           switch (auth.status) {

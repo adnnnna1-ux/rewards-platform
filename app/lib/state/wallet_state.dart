@@ -37,17 +37,7 @@ class WalletState extends ChangeNotifier {
     history = me.$2;
     settings = await api.getConfig();
     withdrawals = await api.getWithdrawals();
-    await _fetchOfferwalls();
-  }
-
-  /// فشل جلب العروض لا يمنع باقي التطبيق من العمل.
-  Future<void> _fetchOfferwalls() async {
-    try {
-      final r = await api.dio.get('/offerwalls');
-      offerwalls = (r.data as List).map((e) => Offerwall.fromJson(Map<String, dynamic>.from(e))).toList();
-    } catch (_) {
-      offerwalls = [];
-    }
+    offerwalls = await api.getOfferwalls();
   }
 
   Future<void> withdraw(int amountMicro, String method, String destination) async {

@@ -1,6 +1,10 @@
 class AppConfig {
   /// شغّل بـ: flutter run --dart-define=API_URL=https://api.example.com
   static const baseUrl = String.fromEnvironment('API_URL', defaultValue: 'https://YOUR_DOMAIN');
+
+  /// نسخة تجريبية ببيانات وهمية بدون سيرفر أو Firebase: --dart-define=DEMO=true
+  /// تظهر عليها شارة DEMO دائمة. لا تُنشر للمستخدمين.
+  static const demo = bool.fromEnvironment('DEMO');
 }
 
 class Methods {

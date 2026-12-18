@@ -1,6 +1,7 @@
 import 'package:android_id/android_id.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import '../core/config.dart';
 import '../data/api_client.dart';
 
 enum AuthStatus { unknown, signedOut, signedIn }
@@ -26,6 +27,8 @@ class AuthState extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    // النسخة التجريبية بلا تسجيل دخول حقيقي
+    if (AppConfig.demo) return;
     try {
       await FirebaseAuth.instance.signOut();
     } catch (_) {}

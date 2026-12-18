@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../core/config.dart';
 import 'models.dart';
+import 'offerwall.dart';
 
 class ApiException implements Exception {
   final String message;
@@ -155,6 +156,16 @@ class ApiClient {
         final r = await dio.get('/withdrawals');
         return (r.data as List).map((e) => Withdrawal.fromJson(Map<String, dynamic>.from(e))).toList();
       });
+
+  /// فشل جلب العروض لا يمنع باقي التطبيق من العمل.
+  Future<List<Offerwall>> getOfferwalls() async {
+    try {
+      final r = await dio.get('/offerwalls');
+      return (r.data as List).map((e) => Offerwall.fromJson(Map<String, dynamic>.from(e))).toList();
+    } catch (_) {
+      return [];
+    }
+  }
 
   Future<void> createWithdrawal(int amountMicro, String method, String destination) => _call(() async {
         await dio.post('/withdrawals', data: {
