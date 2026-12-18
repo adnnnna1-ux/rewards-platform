@@ -37,7 +37,7 @@ class ProfileScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final w = context.watch<WalletState>();
     final cs = Theme.of(context).colorScheme;
-    final share = w.settings?.userSharePercent ?? 30;
+    final share = w.settings?.userSharePercent ?? 25;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
