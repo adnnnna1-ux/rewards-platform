@@ -54,16 +54,27 @@ export class WalletService {
   config() {
     const rate = Number(process.env.USD_IQD_RATE);
     return {
-      minWithdrawMicro: Number(process.env.MIN_WITHDRAW_MICRO || 7500000),
+      minWithdrawMicro: this.minimumWithdrawalMicro(),
       userSharePercent: Number(process.env.USER_SHARE_PERCENT || 25),
       usdToIqd: Number.isFinite(rate) && rate > 0 ? rate : null,
       rateDate: process.env.USD_IQD_RATE_DATE || null,
     };
   }
 
+  // الحد الأدنى يعادل 10,000 دينار وفق سعر الصرف الحالي. يمكن للإدارة
+  // تثبيت القيمة الدقيقة عبر MIN_WITHDRAW_MICRO عند الحاجة.
+  private minimumWithdrawalMicro() {
+    const configured = Number(process.env.MIN_WITHDRAW_MICRO);
+    if (Number.isFinite(configured) && configured > 0) return Math.ceil(configured);
+    const rate = Number(process.env.USD_IQD_RATE);
+    if (Number.isFinite(rate) && rate > 0) return Math.ceil((10_000 / rate) * 1_000_000);
+    // قيمة احتياطية عند عدم ضبط سعر الصرف (مبنية على 1 USD = 1,310 IQD).
+    return 7_633_588;
+  }
+
   // ---------- السحب ----------
   async requestWithdrawal(userId: string, amount: number, method: string, destination: string) {
-    const min = Number(process.env.MIN_WITHDRAW_MICRO || 7500000);
+    const min = this.minimumWithdrawalMicro();
     if (amount < min) throw new BadRequestException('below minimum');
     if (!WITHDRAW_METHODS.includes(method)) throw new BadRequestException('bad method');
     if (!/^\+?[0-9A-Za-z@._-]{5,40}$/.test(destination)) throw new BadRequestException('bad destination');
