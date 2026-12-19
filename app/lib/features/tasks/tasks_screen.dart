@@ -51,11 +51,20 @@ class TasksScreen extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: AppCard(
-                  onTap: () => _open(context, o),
+                  onTap: o.id == 'demo'
+                      ? () => ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('هذه بطاقة معاينة فقط. المهام الفعلية ستتوفر بعد اعتماد مزود الخدمة.')),
+                          )
+                      : () => _open(context, o),
                   child: Row(children: [
                     Icon(Icons.task_alt_rounded, color: cs.primary),
                     const SizedBox(width: 14),
-                    Expanded(child: Text(o.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
+                    Expanded(
+                      child: Text(
+                        o.id == 'demo' ? 'عرض تجريبي (معاينة فقط - لا مكافآت حقيقية)' : o.name,
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                      ),
+                    ),
                     const Icon(Icons.open_in_new_rounded, size: 20),
                   ]),
                 ),
