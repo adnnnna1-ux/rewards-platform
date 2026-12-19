@@ -31,7 +31,7 @@ class DemoApiClient extends ApiClient {
       );
 
   @override
-  Future<AppSettings> getConfig() async => AppSettings(7633588, 25, 1310.0, '2026-12-18 (تجريبي)');
+  Future<AppSettings> getConfig() async => AppSettings(7633588, 25, 1310.0, '2026-12-19 (تجريبي)');
 
   @override
   Future<List<Withdrawal>> getWithdrawals() async => List<Withdrawal>.of(_withdrawals);
@@ -41,7 +41,7 @@ class DemoApiClient extends ApiClient {
 
   @override
   Future<void> createWithdrawal(int amountMicro, String method, String destination) async {
-    if (amountMicro < 7500000) throw ApiException('المبلغ أقل من الحد الأدنى للسحب.');
+    if (amountMicro < 7633588) throw ApiException('المبلغ أقل من الحد الأدنى للسحب (10,000 د.ع).');
     if (amountMicro > _balance) throw ApiException('رصيدك غير كافٍ.');
     if (_withdrawals.any((w) => w.status == 'pending' || w.status == 'approved')) {
       throw ApiException('لديك طلب سحب قيد المعالجة. انتظر حتى ينتهي.');
