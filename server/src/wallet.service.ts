@@ -1,12 +1,59 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PoolClient } from 'pg';
 import { randomUUID } from 'crypto';
 import { DbService } from './db.service';
 
 export const WITHDRAW_METHODS = ['asiacell', 'zain', 'zaincash', 'asiahawala', 'googleplay'];
+export const WITHDRAW_STATUSES = ['pending', 'approved', 'paid', 'rejected'];
+export const DEFAULT_USER_SHARE_PERCENT = 25;
+export const DEFAULT_MIN_WITHDRAW_IQD = 10_000;
+export const MIN_USD_TO_IQD = 500;
+export const MAX_USD_TO_IQD = 10_000;
+export const FALLBACK_MIN_WITHDRAW_MICRO = 7_633_588;
+
+export function getUserSharePercent(env: NodeJS.ProcessEnv = process.env): number {
+  const raw = env.USER_SHARE_PERCENT;
+  if (raw === undefined || raw.trim() === '') return DEFAULT_USER_SHARE_PERCENT;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100) return DEFAULT_USER_SHARE_PERCENT;
+  return parsed;
+}
+
+export function getEnabledWithdrawMethods(env: NodeJS.ProcessEnv = process.env): string[] {
+  const raw = env.ENABLED_WITHDRAW_METHODS || '';
+  return raw
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter((s, i, arr) => WITHDRAW_METHODS.includes(s) && arr.indexOf(s) === i);
+}
+
+export function computeMinWithdrawMicro(minWithdrawIqd: number, usdToIqd: number): number {
+  return Math.ceil((minWithdrawIqd / usdToIqd) * 1_000_000);
+}
+
+export function isValidDestination(method: string, destination: string): boolean {
+  const trimmed = destination.trim();
+  if (method === 'googleplay') {
+    return trimmed.length <= 40 && /^[\w.+-]+@[\w-]+\.[\w.-]+$/.test(trimmed);
+  }
+  const compact = trimmed.replace(/[\s-]/g, '');
+  return /^(\+?964|0)?7[0-9]{9}$/.test(compact);
+}
+
+export interface AppSettingsSnapshot {
+  minWithdrawMicro: number;
+  minWithdrawIqd: number;
+  userSharePercent: number;
+  usdToIqd: number | null;
+  rateDate: string | null;
+  updatedAt: string | null;
+  enabledWithdrawMethods: string[];
+}
 
 @Injectable()
 export class WalletService {
+  private log = new Logger('Wallet');
+
   constructor(private db: DbService) {}
 
   /** الدالة الوحيدة اللي تغيّر الرصيد. لازم تنستدعى داخل transaction. */
@@ -40,47 +87,117 @@ export class WalletService {
 
   async me(userId: string) {
     const u = await this.db.query('select id, phone, balance_micro from users where id=$1', [userId]);
+    if (!u.rowCount) throw new NotFoundException('user');
+    const pending = await this.db.query(
+      "select coalesce(sum(amount_micro), 0) as pending_micro from withdrawals where user_id=$1 and status in ('pending','approved')",
+      [userId],
+    );
+    const earned = await this.db.query(
+      "select coalesce(sum(amount_micro), 0) as lifetime_earned_micro from ledger where user_id=$1 and kind in ('offer','offer_reversal')",
+      [userId],
+    );
     const h = await this.db.query(
       'select amount_micro, kind, created_at from ledger where user_id=$1 order by id desc limit 50',
       [userId],
     );
-    return { user: u.rows[0], history: h.rows };
-  }
-
-  /**
-   * إعدادات العرض. سعر الصرف يُدار من الإدارة ويُعرض مع تاريخه؛
-   * إذا لم يُضبط يُرجع null ولا يعرض التطبيق مقابل الدينار.
-   */
-  config() {
-    const rate = Number(process.env.USD_IQD_RATE);
     return {
-      minWithdrawMicro: this.minimumWithdrawalMicro(),
-      userSharePercent: Number(process.env.USER_SHARE_PERCENT || 25),
-      usdToIqd: Number.isFinite(rate) && rate > 0 ? rate : null,
-      rateDate: process.env.USD_IQD_RATE_DATE || null,
+      user: {
+        ...u.rows[0],
+        pending_micro: Number(pending.rows[0]?.pending_micro || 0),
+        lifetime_earned_micro: Number(earned.rows[0]?.lifetime_earned_micro || 0),
+      },
+      history: h.rows,
     };
   }
 
-  // الحد الأدنى يعادل 10,000 دينار وفق سعر الصرف الحالي. يمكن للإدارة
-  // تثبيت القيمة الدقيقة عبر MIN_WITHDRAW_MICRO عند الحاجة.
-  private minimumWithdrawalMicro() {
-    const configured = Number(process.env.MIN_WITHDRAW_MICRO);
-    if (Number.isFinite(configured) && configured > 0) return Math.ceil(configured);
-    const rate = Number(process.env.USD_IQD_RATE);
-    if (Number.isFinite(rate) && rate > 0) return Math.ceil((10_000 / rate) * 1_000_000);
-    // قيمة احتياطية عند عدم ضبط سعر الصرف (مبنية على 1 USD = 1,310 IQD).
-    return 7_633_588;
+  private formatSettingsRow(row: { usd_to_iqd: number; min_withdraw_iqd: number; updated_at: Date | string }): AppSettingsSnapshot {
+    const usdToIqd = Number(row.usd_to_iqd);
+    const minWithdrawIqd = Number(row.min_withdraw_iqd);
+    const updatedAt = new Date(row.updated_at).toISOString();
+    return {
+      minWithdrawMicro: computeMinWithdrawMicro(minWithdrawIqd, usdToIqd),
+      minWithdrawIqd,
+      userSharePercent: getUserSharePercent(),
+      usdToIqd,
+      rateDate: updatedAt.slice(0, 10),
+      updatedAt,
+      enabledWithdrawMethods: getEnabledWithdrawMethods(),
+    };
+  }
+
+  /**
+   * قراءة إعدادات العملة والسحب من جدول app_settings (المصدر الأساسي)،
+   * مع الرجوع لمتغيرات البيئة فقط إذا لم يوجد صف في الجدول.
+   */
+  async getSettings(): Promise<AppSettingsSnapshot> {
+    const r = await this.db.query('select usd_to_iqd, min_withdraw_iqd, updated_at from app_settings where id=1');
+    if (r.rowCount) {
+      return this.formatSettingsRow(r.rows[0]);
+    }
+    const envRate = Number(process.env.USD_IQD_RATE);
+    const validRate = Number.isFinite(envRate) && envRate >= MIN_USD_TO_IQD && envRate <= MAX_USD_TO_IQD ? envRate : null;
+    const configuredMin = Number(process.env.MIN_WITHDRAW_MICRO);
+    const minWithdrawMicro =
+      Number.isFinite(configuredMin) && configuredMin > 0
+        ? Math.ceil(configuredMin)
+        : validRate
+          ? computeMinWithdrawMicro(DEFAULT_MIN_WITHDRAW_IQD, validRate)
+          : FALLBACK_MIN_WITHDRAW_MICRO;
+    return {
+      minWithdrawMicro,
+      minWithdrawIqd: DEFAULT_MIN_WITHDRAW_IQD,
+      userSharePercent: getUserSharePercent(),
+      usdToIqd: validRate,
+      rateDate: process.env.USD_IQD_RATE_DATE || null,
+      updatedAt: null,
+      enabledWithdrawMethods: getEnabledWithdrawMethods(),
+    };
+  }
+
+  async config() {
+    const s = await this.getSettings();
+    return {
+      minWithdrawMicro: s.minWithdrawMicro,
+      minWithdrawIqd: s.minWithdrawIqd,
+      userSharePercent: s.userSharePercent,
+      usdToIqd: s.usdToIqd,
+      rateDate: s.rateDate,
+      enabledWithdrawMethods: s.enabledWithdrawMethods,
+    };
+  }
+
+  async updateExchangeRate(usdToIqd: number): Promise<AppSettingsSnapshot> {
+    if (!Number.isInteger(usdToIqd) || usdToIqd < MIN_USD_TO_IQD || usdToIqd > MAX_USD_TO_IQD) {
+      throw new BadRequestException(`usdToIqd must be an integer between ${MIN_USD_TO_IQD} and ${MAX_USD_TO_IQD}`);
+    }
+    const r = await this.db.query(
+      `insert into app_settings(id, usd_to_iqd, min_withdraw_iqd, updated_at)
+       values (1, $1, $2, now())
+       on conflict (id) do update set usd_to_iqd = excluded.usd_to_iqd, updated_at = now()
+       returning usd_to_iqd, min_withdraw_iqd, updated_at`,
+      [usdToIqd, DEFAULT_MIN_WITHDRAW_IQD],
+    );
+    const snapshot = this.formatSettingsRow(r.rows[0]);
+    this.log.log(`AUDIT exchange_rate updated usdToIqd=${usdToIqd} minWithdrawMicro=${snapshot.minWithdrawMicro}`);
+    return snapshot;
   }
 
   // ---------- السحب ----------
   async requestWithdrawal(userId: string, amount: number, method: string, destination: string) {
-    const min = this.minimumWithdrawalMicro();
-    if (amount < min) throw new BadRequestException('below minimum');
     if (!WITHDRAW_METHODS.includes(method)) throw new BadRequestException('bad method');
-    if (!/^\+?[0-9A-Za-z@._-]{5,40}$/.test(destination)) throw new BadRequestException('bad destination');
+    if (!getEnabledWithdrawMethods().includes(method)) {
+      throw new ForbiddenException('withdrawal method unavailable');
+    }
+    const settings = await this.getSettings();
+    if (amount < settings.minWithdrawMicro) throw new BadRequestException('below minimum');
+    if (!isValidDestination(method, destination)) throw new BadRequestException('bad destination');
+
+    const normalizedDest = destination.trim();
 
     return this.db.tx(async (c) => {
-      const u = await c.query('select created_at from users where id=$1 for update', [userId]);
+      const u = await c.query('select created_at, status from users where id=$1 for update', [userId]);
+      if (!u.rowCount) throw new NotFoundException('user');
+      if (u.rows[0].status !== 'active') throw new ForbiddenException('account blocked');
       const ageH = (Date.now() - new Date(u.rows[0].created_at).getTime()) / 3600000;
       if (ageH < Number(process.env.WITHDRAW_MIN_ACCOUNT_AGE_HOURS || 24)) {
         throw new ForbiddenException('account too new');
@@ -94,7 +211,7 @@ export class WalletService {
       const id = randomUUID();
       await c.query(
         'insert into withdrawals(id, user_id, amount_micro, method, destination) values ($1,$2,$3,$4,$5)',
-        [id, userId, amount, method, destination],
+        [id, userId, amount, method, normalizedDest],
       );
       await this.post(c, userId, -amount, 'withdraw', `wd:${id}`, { id });
       return { id, status: 'pending' };
@@ -108,6 +225,7 @@ export class WalletService {
   }
 
   listByStatus(status: string) {
+    if (!WITHDRAW_STATUSES.includes(status)) throw new BadRequestException('invalid status');
     return this.db
       .query('select * from withdrawals where status=$1 order by created_at limit 200', [status])
       .then((r) => r.rows);
@@ -119,6 +237,7 @@ export class WalletService {
       [to, note ?? null, id, from],
     );
     if (!r.rowCount) throw new BadRequestException('invalid state');
+    this.log.log(`AUDIT withdrawal id=${id} status=${to}`);
     return r.rows[0];
   }
 
@@ -134,11 +253,22 @@ export class WalletService {
       if (!r.rowCount) throw new BadRequestException('invalid state');
       const w = r.rows[0];
       await this.post(c, w.user_id, w.amount_micro, 'withdraw_refund', `wd_refund:${id}`, { id });
+      this.log.log(`AUDIT withdrawal id=${id} status=rejected refundMicro=${w.amount_micro}`);
       return w;
     });
   }
 
-  blockUser(id: string) {
-    return this.db.query("update users set status='blocked' where id=$1", [id]);
+  async blockUser(id: string) {
+    const r = await this.db.query("update users set status='blocked' where id=$1 returning id, status", [id]);
+    if (!r.rowCount) throw new NotFoundException('user');
+    this.log.log(`AUDIT user id=${id} status=blocked`);
+    return r.rows[0];
+  }
+
+  async unblockUser(id: string) {
+    const r = await this.db.query("update users set status='active' where id=$1 returning id, status", [id]);
+    if (!r.rowCount) throw new NotFoundException('user');
+    this.log.log(`AUDIT user id=${id} status=active`);
+    return r.rows[0];
   }
 }

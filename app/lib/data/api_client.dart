@@ -21,6 +21,7 @@ const _messages = {
   'Iraqi numbers only': 'التطبيق متاح للأرقام العراقية فقط.',
   'account blocked': 'تم إيقاف هذا الحساب.',
   'bad destination': 'رقم أو بريد الاستلام غير صحيح.',
+  'withdrawal method unavailable': 'طريقة السحب هذه غير متاحة حالياً.',
 };
 
 class ApiClient {

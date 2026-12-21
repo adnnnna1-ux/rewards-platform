@@ -5,7 +5,8 @@
   "scripts": {
     "build": "nest build",
     "start": "node dist/main.js",
-    "start:dev": "nest start --watch"
+    "start:dev": "nest start --watch",
+    "test": "node --test test/rewards.test.js"
   },
   "engines": { "node": ">=18" },
   "dependencies": {

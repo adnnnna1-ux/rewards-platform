@@ -38,9 +38,18 @@ Use the rate approved by the business operator; 1,300 is only the initial develo
 
 A rejection returns the reserved amount to the user's wallet in the same database transaction. Mark a request paid only after the transfer has actually been completed and reconciled.
 
+## Manage users
+
+- `POST /admin/users/{id}/block`
+- `POST /admin/users/{id}/unblock`
+
+## Enable withdrawal methods
+
+By default, all five withdrawal methods are disabled on both the server and app. Only add a method to `ENABLED_WITHDRAW_METHODS` (comma-separated: `asiacell,zain,zaincash,asiahawala,googleplay`) after its real payout agreement, process, reconciliation, and device-level tests are complete.
+
 ## Important operational restrictions
 
 - No payment provider is integrated by these endpoints. Approval and marking paid are manual admin actions, not automatic transfers.
 - Do not advertise any withdrawal method as instantly available until a provider agreement, payout process, reconciliation, and device-level tests are complete.
 - The app does not grant cash for AdMob rewarded ads. Cash tasks must remain unavailable until an offer provider explicitly approves Iraq and cash incentives.
-- The displayed 25% is a target share of distributable net revenue, not a guaranteed earning rate or a share of gross advertiser spend.
+- The displayed 25% (`USER_SHARE_PERCENT=25` default) is a target share of distributable net revenue, not a guaranteed earning rate or a share of gross advertiser spend.

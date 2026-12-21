@@ -5,6 +5,10 @@ import 'offerwall.dart';
 /// واجهة تجريبية داخل الذاكرة: بيانات وهمية لمعاينة التصميم فقط (التطبيق يعرض شارة DEMO).
 /// لا يتصل بأي خادم ولا تُنفّذ أي عملية حقيقية.
 class DemoApiClient extends ApiClient {
+  static const double _demoRate = 1310.0;
+  static final int _minWithdrawMicro = (10000 / _demoRate * 1e6).ceil();
+  static const _demoMethods = ['asiacell', 'zain', 'zaincash', 'asiahawala', 'googleplay'];
+
   int _balance = 8500000; // 8.50$ وهمية
   final List<LedgerItem> _history = [
     LedgerItem(3300000, 'offer', _ago(1)),
@@ -25,13 +29,33 @@ class DemoApiClient extends ApiClient {
   Future<void> clear() async {}
 
   @override
-  Future<(UserInfo, List<LedgerItem>)> getMe() async => (
-        UserInfo('00000000-0000-4000-8000-000000000000', '+9647700000000', _balance),
-        List<LedgerItem>.of(_history),
-      );
+  Future<(UserInfo, List<LedgerItem>)> getMe() async {
+    final pending = _withdrawals
+        .where((w) => w.status == 'pending' || w.status == 'approved')
+        .fold<int>(0, (sum, w) => sum + w.amountMicro);
+    final earned = _history
+        .where((h) => h.kind == 'offer' || h.kind == 'offer_reversal')
+        .fold<int>(0, (sum, h) => sum + h.amountMicro);
+    return (
+      UserInfo(
+        '00000000-0000-4000-8000-000000000000',
+        '+9647700000000',
+        _balance,
+        pendingMicro: pending,
+        lifetimeEarnedMicro: earned,
+      ),
+      List<LedgerItem>.of(_history),
+    );
+  }
 
   @override
-  Future<AppSettings> getConfig() async => AppSettings(7633588, 25, 1310.0, '2026-12-19 (تجريبي)');
+  Future<AppSettings> getConfig() async => AppSettings(
+        _minWithdrawMicro,
+        25,
+        _demoRate,
+        '2026-12-19 (تجريبي)',
+        enabledWithdrawMethods: _demoMethods,
+      );
 
   @override
   Future<List<Withdrawal>> getWithdrawals() async => List<Withdrawal>.of(_withdrawals);
@@ -41,7 +65,7 @@ class DemoApiClient extends ApiClient {
 
   @override
   Future<void> createWithdrawal(int amountMicro, String method, String destination) async {
-    if (amountMicro < 7633588) throw ApiException('المبلغ أقل من الحد الأدنى للسحب (10,000 د.ع).');
+    if (amountMicro < _minWithdrawMicro) throw ApiException('المبلغ أقل من الحد الأدنى للسحب (10,000 د.ع).');
     if (amountMicro > _balance) throw ApiException('رصيدك غير كافٍ.');
     if (_withdrawals.any((w) => w.status == 'pending' || w.status == 'approved')) {
       throw ApiException('لديك طلب سحب قيد المعالجة. انتظر حتى ينتهي.');

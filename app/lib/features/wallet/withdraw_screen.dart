@@ -47,12 +47,21 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
 
   Future<void> _submit() async {
     final w = context.read<WalletState>();
+    final enabled = w.settings?.enabledWithdrawMethods ?? const <String>[];
+    final selectedMethod = enabled.contains(_method) ? _method : (enabled.isNotEmpty ? enabled.first : '');
     final min = w.settings?.minWithdrawMicro ?? 0;
+    if (selectedMethod.isEmpty) {
+      setState(() => _error = 'لا توجد طرق سحب مفعّلة حالياً.');
+      return;
+    }
+    if (selectedMethod != _method) _method = selectedMethod;
     final dest = _normalizeDest();
     final amount = _amountMicro();
 
     String? err;
-    if (dest == null) {
+    if (min <= 0) {
+      err = 'تعذّر تحميل الحد الأدنى للسحب. حدّث الصفحة وحاول مجدداً.';
+    } else if (dest == null) {
       err = Methods.all[_method]!.kind == MethodKind.email
           ? 'اكتب بريداً إلكترونياً صحيحاً.'
           : 'اكتب رقم هاتف عراقياً صحيحاً، مثل 07701234567';
@@ -110,8 +119,14 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
   Widget build(BuildContext context) {
     final w = context.watch<WalletState>();
     final min = w.settings?.minWithdrawMicro ?? 0;
+    final enabledMethods = w.settings?.enabledWithdrawMethods ?? const <String>[];
+    final activeMethod = enabledMethods.contains(_method)
+        ? _method
+        : (enabledMethods.isNotEmpty ? enabledMethods.first : _method);
+    final hasEnabledMethod = enabledMethods.isNotEmpty;
     final cs = Theme.of(context).colorScheme;
-    final isEmail = Methods.all[_method]!.kind == MethodKind.email;
+    final isEmail = Methods.all[activeMethod]!.kind == MethodKind.email;
+    final minChipText = ((min / 1e2).ceil() / 1e4).toStringAsFixed(4);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
@@ -126,22 +141,29 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
           children: [
             for (final e in Methods.all.entries)
               ChoiceChip(
-                label: Text(e.value.label),
-                selected: _method == e.key,
-                onSelected: (_) => setState(() {
-                  _method = e.key;
-                  _dest.clear();
-                  _error = null;
-                }),
+                label: Text(enabledMethods.contains(e.key) ? e.value.label : '${e.value.label} (قريباً)'),
+                selected: hasEnabledMethod && activeMethod == e.key,
+                onSelected: enabledMethods.contains(e.key)
+                    ? (_) => setState(() {
+                          _method = e.key;
+                          _dest.clear();
+                          _error = null;
+                        })
+                    : null,
               ),
           ],
         ),
         const SizedBox(height: 8),
-        Text('تُراجَع الطلبات يدوياً قبل التحويل، وقد لا تتوفر بعض الطرق في بداية التشغيل.',
-            style: TextStyle(color: cs.outline, fontSize: 12)),
+        Text(
+          hasEnabledMethod
+              ? 'تُراجَع الطلبات يدوياً قبل التحويل، وقد لا تتوفر بعض الطرق في بداية التشغيل.'
+              : 'جميع طرق السحب غير مفعّلة حالياً حتى اكتمال التعاقد والاختبار التشغيلي.',
+          style: TextStyle(color: cs.outline, fontSize: 12),
+        ),
         const SizedBox(height: 16),
         TextField(
           controller: _dest,
+          enabled: hasEnabledMethod,
           keyboardType: isEmail ? TextInputType.emailAddress : TextInputType.phone,
           textDirection: TextDirection.ltr,
           decoration: InputDecoration(
@@ -152,6 +174,7 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
         const SizedBox(height: 12),
         TextField(
           controller: _amount,
+          enabled: hasEnabledMethod,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           textDirection: TextDirection.ltr,
           inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9٠-٩.,]'))],
@@ -159,9 +182,15 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
         ),
         const SizedBox(height: 8),
         Row(children: [
-          ActionChip(label: const Text('الحد الأدنى'), onPressed: () => _amount.text = (min / 1e6).toStringAsFixed(2)),
+          ActionChip(
+            label: const Text('الحد الأدنى'),
+            onPressed: hasEnabledMethod && min > 0 ? () => _amount.text = minChipText : null,
+          ),
           const SizedBox(width: 8),
-          ActionChip(label: const Text('كل الرصيد'), onPressed: () => _amount.text = (w.balance / 1e6).toStringAsFixed(4)),
+          ActionChip(
+            label: const Text('كل الرصيد'),
+            onPressed: hasEnabledMethod && w.balance > 0 ? () => _amount.text = (w.balance / 1e6).toStringAsFixed(4) : null,
+          ),
         ]),
         if (_error != null) ...[
           const SizedBox(height: 10),
@@ -173,7 +202,7 @@ class _WithdrawScreenState extends State<WithdrawScreen> {
         ],
         const SizedBox(height: 16),
         FilledButton(
-          onPressed: _busy || w.user == null ? null : _submit,
+          onPressed: _busy || w.user == null || !hasEnabledMethod ? null : _submit,
           child: _busy
               ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
               : const Text('إرسال طلب السحب'),

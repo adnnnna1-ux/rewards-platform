@@ -24,11 +24,16 @@
 - `POST /withdrawals` و `GET /withdrawals`
 
 ## الإدارة (تُرسل header: `x-admin-key`)
+- `GET  /admin/settings`
+- `POST /admin/settings/exchange-rate` (جسم JSON: `{"usdToIqd":1300}`، القيمة عدد صحيح بين `500` و`10000`)
 - `GET  /admin/withdrawals?status=pending`
 - `POST /admin/withdrawals/:id/approve | paid | reject`
-- `POST /admin/users/:id/block`
+- `POST /admin/users/:id/block | unblock`
 
 ## مهم
 - ضعه خلف HTTPS (Nginx/Caddy).
 - نسخة احتياطية يومية لقاعدة البيانات.
 - المبالغ كلها micro-USD (1,000,000 = 1$).
+- النسبة الافتراضية للمستخدم `USER_SHARE_PERCENT=25` من صافي الإيراد القابل للتوزيع.
+- سعر الصرف والحد الأدنى للسحب (`10,000` د.ع) يُقرآن أساساً من جدول `app_settings`، وتُستخدم متغيرات البيئة فقط كاحتياط إذا لم يوجد الصف.
+- جميع طرق السحب معطّلة افتراضياً ما لم تُفعَّل صراحةً عبر `ENABLED_WITHDRAW_METHODS`.

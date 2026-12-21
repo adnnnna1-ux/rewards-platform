@@ -1,8 +1,9 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger } from '@nestjs/common';
 import { createHmac, timingSafeEqual } from 'crypto';
-import { WalletService } from './wallet.service';
+import { WalletService, getUserSharePercent } from './wallet.service';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const REVENUE_RE = /^\d+(?:\.\d+)?$/;
 
 type ParamMap = { user: string; tx: string; revenue: string; sig: string; status: string };
 
@@ -91,7 +92,9 @@ export class PostbackService {
     const revenueStr = str(q[m.revenue]);
     const sig = str(q[m.sig]);
     const status = str(q[m.status]);
-    if (!UUID.test(userId) || !txId || txId.length > 120 || !revenueStr || !sig) throw new BadRequestException();
+    if (!UUID.test(userId) || !txId || txId.length > 120 || !REVENUE_RE.test(revenueStr) || !sig) {
+      throw new BadRequestException();
+    }
 
     const message =
       p.sigMode === 'query'
@@ -103,23 +106,26 @@ export class PostbackService {
     if (a.length !== b.length || !timingSafeEqual(a, b)) throw new ForbiddenException('bad signature');
 
     // حدود المبلغ: أي رقم خارج الحد يُرفض ولا يُحتسب
-    const revenue = Math.round(parseFloat(revenueStr) * 1e6);
+    const revenue = Math.round(Number(revenueStr) * 1e6);
     const maxRevenue = Number(process.env.MAX_OFFER_REVENUE_MICRO || 50_000_000);
     if (!Number.isFinite(revenue) || revenue <= 0 || revenue > maxRevenue) throw new BadRequestException('amount out of bounds');
 
-    const share = Number(process.env.USER_SHARE_PERCENT || 30);
+    const share = getUserSharePercent();
     const payout = Math.floor((revenue * share) / 100);
 
     if (p.reversal.includes(status)) {
       try {
         // الاسترجاع = قيد تعويضي جديد، ولا تُعدّل القيود القديمة
         return await this.wallet.credit(userId, -payout, 'offer_reversal', `${p.id}:rev:${txId}`);
-      } catch {
-        await this.wallet.blockUser(userId); // صرف الرصيد قبل الاسترجاع = تلاعب
-        this.log.warn(`reversal on spent balance, user blocked: ${userId}`);
-        return { blocked: true };
+      } catch (e) {
+        if (e instanceof BadRequestException) {
+          await this.wallet.blockUser(userId); // صرف الرصيد قبل الاسترجاع = تلاعب
+          this.log.warn(`reversal on spent balance, user blocked: ${userId}`);
+          return { blocked: true };
+        }
+        throw e;
       }
     }
-    return this.wallet.credit(userId, payout, 'offer', `${p.id}:${txId}`, { revenue });
+    return this.wallet.credit(userId, payout, 'offer', `${p.id}:${txId}`, { revenue, sharePercent: share });
   }
 }

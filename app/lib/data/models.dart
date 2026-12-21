@@ -2,9 +2,22 @@ class UserInfo {
   final String id;
   final String phone;
   final int balanceMicro;
-  UserInfo(this.id, this.phone, this.balanceMicro);
-  factory UserInfo.fromJson(Map<String, dynamic> j) =>
-      UserInfo(j['id'] as String, j['phone'] as String, (j['balance_micro'] as num).toInt());
+  final int pendingMicro;
+  final int lifetimeEarnedMicro;
+  UserInfo(
+    this.id,
+    this.phone,
+    this.balanceMicro, {
+    this.pendingMicro = 0,
+    this.lifetimeEarnedMicro = 0,
+  });
+  factory UserInfo.fromJson(Map<String, dynamic> j) => UserInfo(
+        j['id'] as String,
+        j['phone'] as String,
+        (j['balance_micro'] as num).toInt(),
+        pendingMicro: (j['pending_micro'] as num?)?.toInt() ?? 0,
+        lifetimeEarnedMicro: (j['lifetime_earned_micro'] as num?)?.toInt() ?? 0,
+      );
 }
 
 class LedgerItem {
@@ -37,11 +50,19 @@ class AppSettings {
   final int userSharePercent;
   final double? usdToIqd;
   final String? rateDate;
-  AppSettings(this.minWithdrawMicro, this.userSharePercent, this.usdToIqd, this.rateDate);
+  final List<String> enabledWithdrawMethods;
+  AppSettings(
+    this.minWithdrawMicro,
+    this.userSharePercent,
+    this.usdToIqd,
+    this.rateDate, {
+    this.enabledWithdrawMethods = const [],
+  });
   factory AppSettings.fromJson(Map<String, dynamic> j) => AppSettings(
         (j['minWithdrawMicro'] as num).toInt(),
         (j['userSharePercent'] as num).toInt(),
         (j['usdToIqd'] as num?)?.toDouble(),
         j['rateDate'] as String?,
+        enabledWithdrawMethods: (j['enabledWithdrawMethods'] as List?)?.map((e) => e.toString()).toList() ?? const [],
       );
 }

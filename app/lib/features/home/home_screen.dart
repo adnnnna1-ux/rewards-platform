@@ -52,6 +52,12 @@ class HomeScreen extends StatelessWidget {
             onWithdraw: onWithdraw,
           ),
           const SizedBox(height: 14),
+          Row(children: [
+            Expanded(child: _Stat('قيد المراجعة', Fmt.usd(w.user!.pendingMicro), Icons.hourglass_top_rounded)),
+            const SizedBox(width: 10),
+            Expanded(child: _Stat('إجمالي الأرباح', Fmt.usd(w.user!.lifetimeEarnedMicro), Icons.trending_up_rounded)),
+          ]),
+          const SizedBox(height: 10),
           if (s != null)
             Row(children: [
               Expanded(child: _Stat('النسبة المستهدفة', '${s.userSharePercent}%', Icons.pie_chart_outline_rounded)),

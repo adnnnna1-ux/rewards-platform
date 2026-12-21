@@ -1,7 +1,7 @@
 # تطبيق مكسب MAKSAAB (Flutter)
 
 ## الإعداد (مرة واحدة)
-1. `flutter create --org com.yourname --project-name rewards_app .`  (داخل هذا المجلد، يولّد مجلد android)
+1. `flutter create --org iq.maksaab --project-name rewards_app --platforms android .`  (داخل هذا المجلد، يولّد مجلد android)
 2. `flutter pub get`
 3. **Firebase:** أنشئ مشروعاً، فعّل Phone Auth، أضف تطبيق Android، ونزّل `google-services.json` إلى `android/app/`.
    أضف SHA-1 و SHA-256 لمفتاح التوقيع (`./gradlew signingReport`) وإلا لن يصل رمز SMS.
@@ -21,6 +21,10 @@
 ```
 flutter run --dart-define=API_URL=https://api.yourdomain.com
 ```
+ولمعاينة الواجهة ببيانات وهمية بدون سيرفر أو Firebase:
+```
+flutter run --dart-define=DEMO=true
+```
 
 ## بناء النسخة النهائية
 ```
@@ -30,4 +34,5 @@ flutter build appbundle --release --dart-define=API_URL=https://api.yourdomain.c
 ## ملاحظات
 - لا مكافآت نقدية على الإعلانات (انظر `../docs/PRODUCT_SPEC.md`).
 - صفحة المهام تُظهر المزودين المُفعّلين من الخادم تلقائياً (`GET /offerwalls`)، وتفتح الرابط في المتصفح.
-- سعر صرف الدينار يأتي من الخادم (`GET /config`) مع تاريخه؛ بدونه لا يُعرض مقابل بالدينار.
+- سعر صرف الدينار، والحد الأدنى للسحب (`10,000` د.ع)، وقائمة طرق السحب المفعّلة تأتي من الخادم (`GET /config`).
+- التطبيق يعتمد خطوط النظام المدمجة في Android لتفادي تحميل الخطوط أثناء بدء التشغيل في وضع عدم الاتصال.

@@ -4,7 +4,7 @@ import { IsIn, IsInt, IsOptional, IsString, Length, Max, Min } from 'class-valid
 import { AuthService } from './auth.service';
 import { AdminGuard, JwtGuard } from './guards';
 import { PostbackService } from './postback.service';
-import { WITHDRAW_METHODS, WalletService } from './wallet.service';
+import { MAX_USD_TO_IQD, MIN_USD_TO_IQD, WITHDRAW_METHODS, WalletService } from './wallet.service';
 
 class LoginDto {
   @IsString() @Length(20, 4000) idToken: string;
@@ -20,6 +20,9 @@ class WithdrawDto {
 }
 class NoteDto {
   @IsOptional() @IsString() @Length(0, 200) note?: string;
+}
+class ExchangeRateDto {
+  @IsInt() @Min(MIN_USD_TO_IQD) @Max(MAX_USD_TO_IQD) usdToIqd: number;
 }
 
 @Controller('auth')
@@ -76,6 +79,12 @@ export class PostbackController {
 export class AdminController {
   constructor(private wallet: WalletService) {}
 
+  @Get('settings')
+  settings() { return this.wallet.getSettings(); }
+
+  @Post('settings/exchange-rate')
+  updateExchangeRate(@Body() d: ExchangeRateDto) { return this.wallet.updateExchangeRate(d.usdToIqd); }
+
   @Get('withdrawals')
   list(@Query('status') status = 'pending') { return this.wallet.listByStatus(status); }
 
@@ -90,4 +99,7 @@ export class AdminController {
 
   @Post('users/:id/block')
   block(@Param('id', ParseUUIDPipe) id: string) { return this.wallet.blockUser(id); }
+
+  @Post('users/:id/unblock')
+  unblock(@Param('id', ParseUUIDPipe) id: string) { return this.wallet.unblockUser(id); }
 }
