@@ -6,6 +6,7 @@ import { AuthService } from './auth.service';
 import { AdminController, AuthController, PostbackController, UserController } from './controllers';
 import { DbService } from './db.service';
 import { AdminGuard, JwtGuard } from './guards';
+import { PlayIntegrityService } from './play-integrity.service';
 import { PostbackService } from './postback.service';
 import { WalletService } from './wallet.service';
 
@@ -16,7 +17,7 @@ import { WalletService } from './wallet.service';
   ],
   controllers: [AuthController, UserController, PostbackController, AdminController],
   providers: [
-    DbService, WalletService, AuthService, PostbackService, JwtGuard, AdminGuard,
+    DbService, WalletService, AuthService, PlayIntegrityService, PostbackService, JwtGuard, AdminGuard,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
   ],
 })

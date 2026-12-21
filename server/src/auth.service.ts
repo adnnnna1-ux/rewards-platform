@@ -3,18 +3,23 @@ import { JwtService } from '@nestjs/jwt';
 import { createHash, randomBytes } from 'crypto';
 import * as admin from 'firebase-admin';
 import { DbService } from './db.service';
+import { PlayIntegrityService } from './play-integrity.service';
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 
 @Injectable()
 export class AuthService {
-  constructor(private db: DbService, private jwt: JwtService) {
+  constructor(
+    private db: DbService,
+    private jwt: JwtService,
+    private integrity: PlayIntegrityService,
+  ) {
     if (!admin.apps.length) {
       admin.initializeApp({ credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT!)) });
     }
   }
 
-  async login(idToken: string, deviceId: string) {
+  async login(idToken: string, deviceId: string, integrityToken?: string) {
     let decoded: admin.auth.DecodedIdToken;
     try {
       decoded = await admin.auth().verifyIdToken(idToken);
@@ -24,8 +29,9 @@ export class AuthService {
     const phone = decoded.phone_number;
     if (!phone || !phone.startsWith('+964')) throw new ForbiddenException('Iraqi numbers only');
 
+    await this.integrity.verifyForLogin(integrityToken, deviceId);
+
     const deviceHash = sha(deviceId + process.env.DEVICE_PEPPER);
-    // TODO: تحقق من Play Integrity token هنا قبل الإنشاء
 
     const existing = await this.db.query('select id, device_hash, status from users where phone=$1', [phone]);
     let userId: string;

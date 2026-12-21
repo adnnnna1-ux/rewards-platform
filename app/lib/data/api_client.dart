@@ -22,6 +22,8 @@ const _messages = {
   'account blocked': 'تم إيقاف هذا الحساب.',
   'bad destination': 'رقم أو بريد الاستلام غير صحيح.',
   'withdrawal method unavailable': 'طريقة السحب هذه غير متاحة حالياً.',
+  'integrity token required': 'يلزم تحديث التطبيق من Google Play لإكمال الدخول.',
+  'integrity check failed': 'تعذّر التحقق من سلامة التطبيق أو الجهاز.',
 };
 
 class ApiClient {
@@ -133,8 +135,12 @@ class ApiClient {
   }
 
   // ---------- auth ----------
-  Future<void> login(String idToken, String deviceId) => _call(() async {
-        final r = await _plain.post('/auth/login', data: {'idToken': idToken, 'deviceId': deviceId});
+  Future<void> login(String idToken, String deviceId, {String? integrityToken}) => _call(() async {
+        final payload = <String, dynamic>{'idToken': idToken, 'deviceId': deviceId};
+        if (integrityToken != null && integrityToken.isNotEmpty) {
+          payload['integrityToken'] = integrityToken;
+        }
+        final r = await _plain.post('/auth/login', data: payload);
         await _save(r.data['accessToken'], r.data['refreshToken']);
       });
 

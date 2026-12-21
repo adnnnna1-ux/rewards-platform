@@ -9,6 +9,7 @@ import { MAX_USD_TO_IQD, MIN_USD_TO_IQD, WITHDRAW_METHODS, WalletService } from 
 class LoginDto {
   @IsString() @Length(20, 4000) idToken: string;
   @IsString() @Length(8, 128) deviceId: string;
+  @IsOptional() @IsString() @Length(20, 4000) integrityToken?: string;
 }
 class RefreshDto {
   @IsString() @Length(20, 200) refreshToken: string;
@@ -31,7 +32,7 @@ export class AuthController {
 
   @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post('login')
-  login(@Body() d: LoginDto) { return this.auth.login(d.idToken, d.deviceId); }
+  login(@Body() d: LoginDto) { return this.auth.login(d.idToken, d.deviceId, d.integrityToken); }
 
   @Throttle({ default: { limit: 20, ttl: 60000 } })
   @Post('refresh')

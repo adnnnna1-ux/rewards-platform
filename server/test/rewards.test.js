@@ -157,3 +157,79 @@ test('PostbackService applies 25% default share and rejects malformed revenue st
     delete process.env.OFFERWALL_ACME_SECRET;
   }
 });
+
+const {
+  PlayIntegrityService,
+  expectedIntegrityNonce,
+  validateIntegrityPayload,
+} = require('../dist/play-integrity.service');
+
+test('Play Integrity payload validation checks package, nonce, timestamp, app, and device verdicts', () => {
+  const pkg = 'iq.maksaab.rewards_app';
+  const deviceId = 'android-device-12345';
+  const nonce = expectedIntegrityNonce(deviceId);
+  const now = 1_766_000_000_000;
+
+  const valid = {
+    requestDetails: { requestPackageName: pkg, nonce, timestampMillis: String(now - 30_000) },
+    appIntegrity: { appRecognitionVerdict: 'PLAY_RECOGNIZED' },
+    deviceIntegrity: { deviceRecognitionVerdict: ['MEETS_DEVICE_INTEGRITY'] },
+  };
+  assert.deepEqual(validateIntegrityPayload(valid, { packageName: pkg, expectedNonce: nonce, nowMs: now }), { ok: true });
+
+  assert.equal(
+    validateIntegrityPayload(
+      { ...valid, requestDetails: { ...valid.requestDetails, requestPackageName: 'com.evil.clone' } },
+      { packageName: pkg, expectedNonce: nonce, nowMs: now },
+    ).ok,
+    false,
+  );
+  assert.equal(
+    validateIntegrityPayload(
+      { ...valid, requestDetails: { ...valid.requestDetails, nonce: 'wrong-nonce' } },
+      { packageName: pkg, expectedNonce: nonce, nowMs: now },
+    ).ok,
+    false,
+  );
+  assert.equal(
+    validateIntegrityPayload(
+      { ...valid, requestDetails: { ...valid.requestDetails, timestampMillis: String(now - 10 * 60_000) } },
+      { packageName: pkg, expectedNonce: nonce, nowMs: now },
+    ).ok,
+    false,
+  );
+  assert.equal(
+    validateIntegrityPayload(
+      { ...valid, appIntegrity: { appRecognitionVerdict: 'UNRECOGNIZED_VERSION' } },
+      { packageName: pkg, expectedNonce: nonce, nowMs: now },
+    ).ok,
+    false,
+  );
+  assert.equal(
+    validateIntegrityPayload(
+      { ...valid, deviceIntegrity: { deviceRecognitionVerdict: ['MEETS_BASIC_INTEGRITY'] } },
+      { packageName: pkg, expectedNonce: nonce, nowMs: now },
+    ).ok,
+    false,
+  );
+  assert.deepEqual(
+    validateIntegrityPayload(
+      { ...valid, deviceIntegrity: { deviceRecognitionVerdict: ['MEETS_BASIC_INTEGRITY'] } },
+      { packageName: pkg, expectedNonce: nonce, nowMs: now, allowBasicIntegrity: true },
+    ),
+    { ok: true },
+  );
+});
+
+test('PlayIntegrityService skips when disabled and requires valid token when enabled', async () => {
+  const svc = new PlayIntegrityService();
+  delete process.env.PLAY_INTEGRITY_ENABLED;
+  await svc.verifyForLogin(undefined, 'android-device-12345');
+
+  process.env.PLAY_INTEGRITY_ENABLED = 'true';
+  try {
+    await assert.rejects(() => svc.verifyForLogin(undefined, 'android-device-12345'), /integrity token required/);
+  } finally {
+    delete process.env.PLAY_INTEGRITY_ENABLED;
+  }
+});
