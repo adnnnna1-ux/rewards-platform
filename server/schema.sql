@@ -86,3 +86,7 @@ create table if not exists task_submissions (
   created_at timestamptz not null default now(),
   unique (task_id, user_id)
 );
+
+-- تسجيل الدخول بحساب Google: المستخدم قد لا يملك رقم هاتف.
+alter table users alter column phone drop not null;
+alter table users add column if not exists email text unique;

@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../../core/config.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/api_client.dart';
@@ -133,6 +134,26 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  Future<void> _google() async {
+    final auth = context.read<AuthState>();
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final uc = await FirebaseAuth.instance.signInWithProvider(GoogleAuthProvider());
+      final token = await uc.user!.getIdToken();
+      await auth.completeLogin(token!);
+    } on FirebaseAuthException catch (e) {
+      if (mounted) setState(() => _error = _fbMessage(e));
+    } on ApiException catch (e) {
+      await FirebaseAuth.instance.signOut();
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
@@ -213,6 +234,14 @@ class _LoginScreenState extends State<LoginScreen> {
                   ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
                   : Text(_otpStep ? 'تأكيد ودخول' : 'إرسال الرمز'),
             ),
+            if (!_otpStep && !AppConfig.demo) ...[
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _google,
+                icon: const Icon(Icons.account_circle_outlined),
+                label: const Text('الدخول بحساب Google'),
+              ),
+            ],
             if (_otpStep) ...[
               const SizedBox(height: 8),
               Row(

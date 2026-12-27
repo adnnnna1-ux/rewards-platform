@@ -27,19 +27,25 @@ export class AuthService {
       throw new UnauthorizedException('invalid token');
     }
     const phone = decoded.phone_number;
-    if (!phone || !phone.startsWith('+964')) throw new ForbiddenException('Iraqi numbers only');
+    const email = !phone && decoded.firebase?.sign_in_provider === 'google.com' && decoded.email_verified
+      ? decoded.email?.toLowerCase()
+      : undefined;
+    if (!email && (!phone || !phone.startsWith('+964'))) throw new ForbiddenException('Iraqi numbers only');
+    // اسم العمود ثابت من الكود وليس من المستخدم
+    const column = email ? 'email' : 'phone';
+    const identity = email ?? phone;
 
     await this.integrity.verifyForLogin(integrityToken, deviceId);
 
     const deviceHash = sha(deviceId + process.env.DEVICE_PEPPER);
 
-    const existing = await this.db.query('select id, device_hash, status from users where phone=$1', [phone]);
+    const existing = await this.db.query(`select id, device_hash, status from users where ${column}=$1`, [identity]);
     let userId: string;
 
     if (!existing.rowCount) {
       const taken = await this.db.query('select 1 from users where device_hash=$1', [deviceHash]);
       if (taken.rowCount) throw new ForbiddenException('device already registered');
-      const r = await this.db.query('insert into users(phone, device_hash) values ($1,$2) returning id', [phone, deviceHash]);
+      const r = await this.db.query(`insert into users(${column}, device_hash) values ($1,$2) returning id`, [identity, deviceHash]);
       userId = r.rows[0].id;
     } else {
       const u = existing.rows[0];

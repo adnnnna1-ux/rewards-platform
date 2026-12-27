@@ -86,7 +86,7 @@ export class WalletService {
   }
 
   async me(userId: string) {
-    const u = await this.db.query('select id, phone, balance_micro from users where id=$1', [userId]);
+    const u = await this.db.query('select id, coalesce(phone, email) as phone, balance_micro from users where id=$1', [userId]);
     if (!u.rowCount) throw new NotFoundException('user');
     const pending = await this.db.query(
       "select coalesce(sum(amount_micro), 0) as pending_micro from withdrawals where user_id=$1 and status in ('pending','approved')",
