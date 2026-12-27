@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../data/offerwall.dart';
 import '../../state/wallet_state.dart';
 import '../../widgets/common.dart';
+import 'direct_tasks_section.dart';
 
 /// كتالوج المهام. المزودون يظهرون هنا تلقائياً بعد تفعيلهم من الخادم
 /// (بعد موافقة كتابية على الحوافز النقدية بالعراق). لا مكافأة نقدية على الإعلانات.
@@ -45,6 +46,7 @@ class TasksScreen extends StatelessWidget {
               ),
             ]),
           ),
+          const DirectTasksSection(),
           if (w.offerwalls.isNotEmpty) ...[
             const SectionTitle('متاح الآن'),
             for (final o in w.offerwalls)

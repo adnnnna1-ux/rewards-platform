@@ -1,5 +1,6 @@
 import { ForbiddenException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
-import { createHash, createSign } from 'crypto';
+import { createHash, createSign, randomBytes } from 'crypto';
+import { DbService } from './db.service';
 
 const DEFAULT_PACKAGE_NAME = 'iq.maksaab.rewards_app';
 const DEFAULT_MAX_AGE_MS = 5 * 60 * 1000;
@@ -25,9 +26,8 @@ interface PlayIntegrityPayload {
   };
 }
 
-export function expectedIntegrityNonce(deviceId: string): string {
-  return createHash('sha256').update(deviceId).digest('base64url');
-}
+const hashNonce = (s: string) => createHash('sha256').update(s).digest('hex');
+const hashDevice = (deviceId: string) => hashNonce(deviceId + process.env.DEVICE_PEPPER);
 
 export function validateIntegrityPayload(
   payload: PlayIntegrityPayload | undefined,
@@ -74,6 +74,27 @@ export function validateIntegrityPayload(
 export class PlayIntegrityService {
   private log = new Logger('PlayIntegrity');
   private cachedAccessToken: { token: string; expiresAtMs: number } | null = null;
+
+  constructor(private db: DbService) {}
+
+  async issueNonce(deviceId: string): Promise<{ nonce: string }> {
+    const nonce = randomBytes(32).toString('base64url');
+    await this.db.query('delete from integrity_nonces where expires_at <= now()', []);
+    await this.db.query(
+      "insert into integrity_nonces(nonce_hash, device_hash, expires_at) values ($1,$2, now() + interval '5 minutes')",
+      [hashNonce(nonce), hashDevice(deviceId)],
+    );
+    return { nonce };
+  }
+
+  /** Atomic delete: a nonce works once, only for the device that requested it. */
+  async consumeNonce(nonce: string, deviceId: string): Promise<boolean> {
+    const r = await this.db.query(
+      'delete from integrity_nonces where nonce_hash=$1 and device_hash=$2 and expires_at > now() returning 1',
+      [hashNonce(nonce), hashDevice(deviceId)],
+    );
+    return r.rowCount === 1;
+  }
 
   isEnabled(): boolean {
     return process.env.PLAY_INTEGRITY_ENABLED === 'true';
@@ -169,9 +190,14 @@ export class PlayIntegrityService {
       this.log.warn(`Play Integrity decode failed: ${(e as Error).message}`);
       throw new ForbiddenException('integrity check failed');
     }
+    const nonce = payload.requestDetails?.nonce;
+    if (!nonce || !(await this.consumeNonce(nonce, deviceId))) {
+      this.log.warn('Play Integrity rejected login: unknown, expired or reused nonce');
+      throw new ForbiddenException('integrity check failed');
+    }
     const check = validateIntegrityPayload(payload, {
       packageName: pkg,
-      expectedNonce: expectedIntegrityNonce(deviceId),
+      expectedNonce: nonce,
       allowBasicIntegrity: process.env.PLAY_INTEGRITY_ALLOW_BASIC === 'true',
     });
     if (!check.ok) {

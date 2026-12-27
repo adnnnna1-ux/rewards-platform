@@ -59,3 +59,30 @@ create table if not exists app_settings (
 );
 insert into app_settings(id, usd_to_iqd, min_withdraw_iqd)
 values (1, 1300, 10000) on conflict (id) do nothing;
+
+-- Play Integrity: nonce يصدره الخادم ويُستخدم مرة واحدة.
+create table if not exists integrity_nonces (
+  nonce_hash text primary key,
+  device_hash text not null,
+  expires_at timestamptz not null
+);
+
+-- المهام المباشرة: يدفع ثمنها المعلن، ويُضاف الرصيد بعد مراجعة الإثبات.
+create table if not exists direct_tasks (
+  id uuid primary key,
+  title text not null,
+  url text not null,
+  price_iqd integer not null check (price_iqd > 0),
+  max_completions integer not null check (max_completions > 0),
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+create table if not exists task_submissions (
+  id uuid primary key,
+  task_id uuid not null references direct_tasks(id),
+  user_id uuid not null references users(id),
+  proof text not null,
+  status text not null default 'pending' check (status in ('pending','approved','rejected')),
+  created_at timestamptz not null default now(),
+  unique (task_id, user_id)
+);

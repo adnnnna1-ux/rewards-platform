@@ -160,14 +160,13 @@ test('PostbackService applies 25% default share and rejects malformed revenue st
 
 const {
   PlayIntegrityService,
-  expectedIntegrityNonce,
   validateIntegrityPayload,
 } = require('../dist/play-integrity.service');
 
 test('Play Integrity payload validation checks package, nonce, timestamp, app, and device verdicts', () => {
   const pkg = 'iq.maksaab.rewards_app';
   const deviceId = 'android-device-12345';
-  const nonce = expectedIntegrityNonce(deviceId);
+  const nonce = 'server-issued-test-nonce';
   const now = 1_766_000_000_000;
 
   const valid = {
@@ -232,4 +231,22 @@ test('PlayIntegrityService skips when disabled and requires valid token when ena
   } finally {
     delete process.env.PLAY_INTEGRITY_ENABLED;
   }
+});
+
+test('PlayIntegrityService nonce is random, bound to the device, and single use', async () => {
+  const rows = new Map();
+  const svc = new PlayIntegrityService({
+    query: async (sql, p) => {
+      if (sql.startsWith('insert')) rows.set(p[0], p[1]);
+      if (!sql.includes('returning')) return { rowCount: 0 };
+      const hit = rows.get(p[0]) === p[1];
+      if (hit) rows.delete(p[0]);
+      return { rowCount: hit ? 1 : 0 };
+    },
+  });
+  const { nonce } = await svc.issueNonce('device-aaaa');
+  assert.notEqual(nonce, (await svc.issueNonce('device-aaaa')).nonce);
+  assert.equal(await svc.consumeNonce(nonce, 'device-bbbb'), false);
+  assert.equal(await svc.consumeNonce(nonce, 'device-aaaa'), true);
+  assert.equal(await svc.consumeNonce(nonce, 'device-aaaa'), false);
 });

@@ -3,6 +3,7 @@ import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { IsIn, IsInt, IsOptional, IsString, Length, Max, Min } from 'class-validator';
 import { AuthService } from './auth.service';
 import { AdminGuard, JwtGuard } from './guards';
+import { PlayIntegrityService } from './play-integrity.service';
 import { PostbackService } from './postback.service';
 import { MAX_USD_TO_IQD, MIN_USD_TO_IQD, WITHDRAW_METHODS, WalletService } from './wallet.service';
 
@@ -10,6 +11,9 @@ class LoginDto {
   @IsString() @Length(20, 4000) idToken: string;
   @IsString() @Length(8, 128) deviceId: string;
   @IsOptional() @IsString() @Length(20, 4000) integrityToken?: string;
+}
+class NonceDto {
+  @IsString() @Length(8, 128) deviceId: string;
 }
 class RefreshDto {
   @IsString() @Length(20, 200) refreshToken: string;
@@ -28,7 +32,11 @@ class ExchangeRateDto {
 
 @Controller('auth')
 export class AuthController {
-  constructor(private auth: AuthService) {}
+  constructor(private auth: AuthService, private integrity: PlayIntegrityService) {}
+
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  @Post('integrity-nonce')
+  nonce(@Body() d: NonceDto) { return this.integrity.issueNonce(d.deviceId); }
 
   @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post('login')

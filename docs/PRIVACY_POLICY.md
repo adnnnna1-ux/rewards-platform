@@ -82,4 +82,4 @@
    - `PLAY_INTEGRITY_PACKAGE_NAME=iq.maksaab.rewards_app`
    - `PLAY_INTEGRITY_SERVICE_ACCOUNT` (اختياري إذا كان مختلفاً عن `FIREBASE_SERVICE_ACCOUNT`)
    - `PLAY_INTEGRITY_ALLOW_BASIC=false` (اتركه `false` في الإنتاج لمنع المحاكيات والأجهزة غير الموثوقة)
-4. في تطبيق Android عند تجهيز البناء الحقيقي (بعد إضافة `google-services.json`): احصل على `integrityToken` من Google Play Integrity SDK باستخدام `nonce = base64url(sha256(deviceId))` ومرّره إلى `api.login(idToken, deviceId, integrityToken: token)`.
+4. في تطبيق Android عند تجهيز البناء الحقيقي (بعد إضافة `google-services.json`): احصل على `integrityToken` من Google Play Integrity SDK باستخدام `nonce` تطلبه من `POST /auth/integrity-nonce` بإرسال `deviceId` ومرّره إلى `api.login(idToken, deviceId, integrityToken: token)`.

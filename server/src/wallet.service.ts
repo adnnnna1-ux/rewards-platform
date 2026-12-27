@@ -93,7 +93,7 @@ export class WalletService {
       [userId],
     );
     const earned = await this.db.query(
-      "select coalesce(sum(amount_micro), 0) as lifetime_earned_micro from ledger where user_id=$1 and kind in ('offer','offer_reversal')",
+      "select coalesce(sum(amount_micro), 0) as lifetime_earned_micro from ledger where user_id=$1 and kind in ('offer','offer_reversal','task')",
       [userId],
     );
     const h = await this.db.query(

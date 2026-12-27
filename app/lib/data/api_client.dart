@@ -14,6 +14,8 @@ class ApiException implements Exception {
 
 const _messages = {
   'insufficient balance': 'رصيدك غير كافٍ.',
+  'task unavailable': 'هذه المهمة لم تعد متاحة.',
+  'already submitted': 'أرسلت إثبات هذه المهمة من قبل.',
   'below minimum': 'المبلغ أقل من الحد الأدنى للسحب.',
   'account too new': 'الحساب جديد. يمكنك السحب بعد 24 ساعة من التسجيل.',
   'you already have an open request': 'لديك طلب سحب قيد المعالجة. انتظر حتى ينتهي.',
@@ -142,6 +144,26 @@ class ApiClient {
         }
         final r = await _plain.post('/auth/login', data: payload);
         await _save(r.data['accessToken'], r.data['refreshToken']);
+      });
+
+  Future<String> integrityNonce(String deviceId) => _call(() async {
+        final r = await _plain.post('/auth/integrity-nonce', data: {'deviceId': deviceId});
+        return r.data['nonce'] as String;
+      });
+
+  // ---------- direct tasks ----------
+  Future<List<Map<String, dynamic>>> getDirectTasks() async {
+    if (AppConfig.demo) return [];
+    try {
+      final r = await dio.get('/tasks');
+      return (r.data as List).map((e) => Map<String, dynamic>.from(e)).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> submitTask(String id, String proof) => _call(() async {
+        await dio.post('/tasks/$id/submit', data: {'proof': proof});
       });
 
   // ---------- data ----------
