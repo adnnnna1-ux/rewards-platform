@@ -1,0 +1,62 @@
+name: Apply and test
+
+on:
+  push:
+    branches: [apply-changes]
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Apply scripts
+        run: |
+          python3 apply_integrity_nonce.py
+          python3 apply_android_integrity.py
+          python3 apply_direct_tasks_server.py
+          python3 apply_direct_tasks_app.py
+
+      - name: Test server
+        working-directory: server
+        run: |
+          npm install
+          npm run build
+          node --test test/rewards.test.js
+
+      - name: Analyze app and build demo APK
+        run: |
+          cp -r app /tmp/app
+          cd /tmp/app
+          flutter pub get
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+          flutter create --org iq.maksaab --project-name rewards_app --platforms android .
+          sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/; s/minSdkVersion flutter.minSdkVersion/minSdkVersion 23/' android/app/build.gradle*
+          flutter build apk --debug --dart-define=DEMO=true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: maksaab-demo-apk
+          path: /tmp/app/build/app/outputs/flutter-apk/app-debug.apk
+
+      - name: Commit changes
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -u
+          git add app/packages app/lib server/src
+          git commit -m "Apply integrity nonce, Android integrity and direct tasks"
+          git push
