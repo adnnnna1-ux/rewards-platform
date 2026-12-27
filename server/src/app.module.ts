@@ -3,7 +3,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
-import { AdminController, AuthController, PostbackController, UserController } from './controllers';
+import { AdminController, AuthController, HealthController, PostbackController, UserController } from './controllers';
 import { DbService } from './db.service';
 import { AdminGuard, JwtGuard } from './guards';
 import { PlayIntegrityService } from './play-integrity.service';
@@ -15,7 +15,7 @@ import { WalletService } from './wallet.service';
     ThrottlerModule.forRoot([{ ttl: 60000, limit: 60 }]),
     JwtModule.register({ global: true, secret: process.env.JWT_SECRET, signOptions: { expiresIn: '15m' } }),
   ],
-  controllers: [AuthController, UserController, PostbackController, AdminController],
+  controllers: [HealthController, AuthController, UserController, PostbackController, AdminController],
   providers: [
     DbService, WalletService, AuthService, PlayIntegrityService, PostbackService, JwtGuard, AdminGuard,
     { provide: APP_GUARD, useClass: ThrottlerGuard },

@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>لوحة إدارة مكسب — MAKSAAB</title>
+  <style>
+    :root {
+      --bg: #071321;
+      --surface: #10243a;
+      --surface-2: #16304d;
+      --border: rgba(255,255,255,0.1);
+      --text: #f3f8ff;
+      --muted: #9db4cc;
+      --azure: #168bff;
+      --gold: #f5c451;
+      --ok: #22a06b;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 20px; }
+    header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand h1 { margin: 0; font-size: 22px; color: var(--gold); }
+    .brand span { color: var(--muted); font-size: 13px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px; margin-top: 16px;
+    }
+    .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+    .stat-label { color: var(--muted); font-size: 13px; }
+    .stat-value { font-size: 22px; font-weight: 800; color: var(--gold); direction: ltr; text-align: right; margin-top: 4px; }
+    .stat-sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    input, select, button {
+      font: inherit; border-radius: 10px; border: 1px solid var(--border);
+      padding: 9px 12px; background: var(--surface-2); color: var(--text);
+    }
+    input { min-width: 220px; direction: ltr; }
+    button { cursor: pointer; background: var(--azure); border: none; font-weight: 700; color: #fff; }
+    button.secondary { background: var(--surface-2); border: 1px solid var(--border); }
+    button.ok { background: var(--ok); }
+    button.bad { background: var(--bad); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+    .tab { background: var(--surface); border: 1px solid var(--border); color: var(--muted); }
+    .tab.active { background: var(--azure); color: #fff; border-color: var(--azure); }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--border); text-align: right; vertical-align: middle; }
+    th { color: var(--muted); font-weight: 600; }
+    .ltr { direction: ltr; text-align: left; }
+    .pill { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 12px; font-weight: 700; }
+    .pill.pending { background: rgba(245,158,11,0.18); color: var(--warn); }
+    .pill.approved { background: rgba(22,139,255,0.2); color: #78bdff; }
+    .pill.paid, .pill.active { background: rgba(34,160,107,0.2); color: #5ce0a8; }
+    .pill.rejected, .pill.blocked { background: rgba(239,68,68,0.2); color: #ff8e8e; }
+    .msg { padding: 10px 12px; border-radius: 10px; margin-top: 12px; font-size: 13px; }
+    .msg.err { background: rgba(239,68,68,0.18); color: #ffb4b4; }
+    .msg.ok { background: rgba(34,160,107,0.18); color: #a7f3d0; }
+    .hidden { display: none !important; }
+    .scroll { overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <h1>مكسب — لوحة الإدارة</h1>
+        <span>لا تحفظ مفتاح الإدارة إلا في ذاكرة الجلسة الحالية</span>
+      </div>
+      <div class="row" id="sessionBar">
+        <input id="apiUrl" placeholder="https://api.yourdomain.com" />
+        <input id="adminKey" type="password" placeholder="ADMIN_API_KEY (>=32)" />
+        <button id="connectBtn">دخول</button>
+        <button id="logoutBtn" class="secondary hidden">خروج</button>
+      </div>
+    </header>
+
+    <div id="notice" class="msg hidden"></div>
+
+    <main id="panel" class="hidden">
+      <div class="tabs">
+        <button class="tab active" data-tab="overview">الملخص المالي</button>
+        <button class="tab" data-tab="withdrawals">طلبات السحب</button>
+        <button class="tab" data-tab="users">المستخدمون</button>
+        <button class="tab" data-tab="ledger">دفتر القيود</button>
+        <button class="tab" data-tab="settings">الإعدادات وسعر الصرف</button>
+      </div>
+
+      <section id="tab-overview" class="card">
+        <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
+          <strong>الإحصائيات العامة</strong>
+          <button class="secondary" id="refreshStatsBtn">تحديث</button>
+        </div>
+        <div id="statsGrid" class="grid"></div>
+      </section>
+
+      <section id="tab-withdrawals" class="card hidden">
+        <div class="row" style="justify-content: space-between;">
+          <div class="row">
+            <strong>طلبات السحب</strong>
+            <select id="wdStatus">
+              <option value="pending">قيد المراجعة (pending)</option>
+              <option value="approved">تمت الموافقة (approved)</option>
+              <option value="paid">مدفوعة (paid)</option>
+              <option value="rejected">مرفوضة (rejected)</option>
+            </select>
+          </div>
+          <button class="secondary" id="refreshWdBtn">تحديث</button>
+        </div>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>المبلغ</th>
+                <th>الطريقة</th>
+                <th>المستلم</th>
+                <th>الحالة</th>
+                <th>التاريخ</th>
+                <th>إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="wdBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="tab-users" class="card hidden">
+        <div class="row">
+          <input id="lookupUserId" placeholder="معرّف المستخدم UUID" style="flex:1;" />
+          <button id="lookupUserBtn">بحث</button>
+        </div>
+        <div id="userResult" style="margin-top: 14px;"></div>
+      </section>
+
+      <section id="tab-ledger" class="card hidden">
+        <div class="row" style="justify-content: space-between;">
+          <div class="row">
+            <input id="ledgerUserId" placeholder="تصفية بمعرّف المستخدم (اختياري)" />
+            <select id="ledgerLimit">
+              <option value="50">50</option>
+              <option value="100" selected>100</option>
+              <option value="200">200</option>
+            </select>
+          </div>
+          <button class="secondary" id="refreshLedgerBtn">تحديث</button>
+        </div>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>المستخدم</th>
+                <th>النوع</th>
+                <th>المبلغ</th>
+                <th>الرصيد بعد</th>
+                <th>المرجع</th>
+                <th>التاريخ</th>
+              </tr>
+            </thead>
+            <tbody id="ledgerBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="tab-settings" class="card hidden">
+        <div id="settingsSummary"></div>
+        <div class="row" style="margin-top: 14px;">
+          <label for="fxInput">سعر صرف 1 دولار بالدينار العراقي (500–10,000):</label>
+          <input id="fxInput" type="number" min="500" max="10000" step="1" />
+          <button id="saveFxBtn">حفظ السعر الجديد</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const state = {
+      apiUrl: sessionStorage.getItem('maksaab_api_url') || location.origin,
+      adminKey: sessionStorage.getItem('maksaab_admin_key') || '',
+    };
+    $('apiUrl').value = state.apiUrl;
+    $('adminKey').value = state.adminKey;
+
+    const fmtUsd = (m) => {
+      const v = Number(m || 0) / 1e6;
+      return `${v < 0 ? '-' : ''}$${Math.abs(v) < 1 ? Math.abs(v).toFixed(4) : Math.abs(v).toFixed(2)}`;
+    };
+    const fmtDate = (iso) => {
+      try { return new Date(iso).toLocaleString('ar-IQ'); } catch { return iso || ''; }
+    };
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+    function showMsg(text, kind = 'ok') {
+      const el = $('notice');
+      el.textContent = text;
+      el.className = `msg ${kind}`;
+      el.classList.remove('hidden');
+    }
+    function clearMsg() { $('notice').classList.add('hidden'); }
+
+    async function api(path, opts = {}) {
+      const base = state.apiUrl.replace(/\/+$/, '');
+      const res = await fetch(`${base}${path}`, {
+        ...opts,
+        headers: {
+          'content-type': 'application/json',
+          'x-admin-key': state.adminKey,
+          ...(opts.headers || {}),
+        },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(Array.isArray(data.message) ? data.message.join(' ') : (data.message || `HTTP ${res.status}`));
+      return data;
+    }
+
+    async function loadStats() {
+      const d = await api('/admin/stats');
+      const cards = [
+        ['إجمالي المستخدمين', d.users.total, `فعال: ${d.users.active} | محظور: ${d.users.blocked}`],
+        ['الالتزامات المتاحة للمستخدمين', fmtUsd(d.users.totalLiabilityMicro), 'مجموع الأرصدة الحالية'],
+        ['سحوبات قيد المراجعة', `${d.withdrawals.pendingCount} (${fmtUsd(d.withdrawals.pendingMicro)})`, 'تحتاج مراجعة يدوية'],
+        ['سحوبات تمت الموافقة عليها', `${d.withdrawals.approvedCount} (${fmtUsd(d.withdrawals.approvedMicro)})`, 'بانتظار إتمام التحويل'],
+        ['سحوبات مدفوعة', `${d.withdrawals.paidCount} (${fmtUsd(d.withdrawals.paidMicro)})`, `مرفوضة: ${d.withdrawals.rejectedCount}`],
+        ['إجمالي إيراد العروض المسجّل', fmtUsd(d.revenue.grossOfferRevenueMicro), `صافي المستخدمين: ${fmtUsd(d.revenue.netUserRewardsMicro)}`],
+        ['صافي حصة المنصة التقديري', fmtUsd(d.revenue.estimatedPlatformShareMicro), `نسبة المستخدم المستهدفة: ${d.settings.userSharePercent}%`],
+        ['سعر الصرف والحد الأدنى', `${d.settings.usdToIqd ?? '—'} د.ع`, `الحد الأدنى: ${fmtUsd(d.settings.minWithdrawMicro)} (${d.settings.minWithdrawIqd.toLocaleString('en')} د.ع)`],
+      ];
+      $('statsGrid').innerHTML = cards.map(([label, val, sub]) =>
+        `<div class="card" style="margin:0;background:var(--surface-2)"><div class="stat-label">${esc(label)}</div><div class="stat-value">${esc(val)}</div><div class="stat-sub">${esc(sub)}</div></div>`
+      ).join('');
+      renderSettings(d.settings);
+    }
+
+    function renderSettings(s) {
+      $('fxInput').value = s.usdToIqd || '';
+      const methods = s.enabledWithdrawMethods.length ? s.enabledWithdrawMethods.join(', ') : 'لا توجد طرق مفعّلة حالياً';
+      $('settingsSummary').innerHTML = `
+        <div class="grid">
+          <div><div class="stat-label">سعر الصرف الحالي</div><div class="stat-value">${esc(s.usdToIqd ?? 'غير مضبوط')} د.ع</div><div class="stat-sub">آخر تحديث: ${esc(s.rateDate || '—')}</div></div>
+          <div><div class="stat-label">الحد الأدنى للسحب</div><div class="stat-value">${esc(fmtUsd(s.minWithdrawMicro))}</div><div class="stat-sub">${esc(s.minWithdrawIqd.toLocaleString('en'))} د.ع</div></div>
+          <div><div class="stat-label">طرق السحب المفعّلة</div><div style="margin-top:6px" class="ltr">${esc(methods)}</div></div>
+        </div>`;
+    }
+
+    async function loadWithdrawals() {
+      const status = $('wdStatus').value;
+      const rows = await api(`/admin/withdrawals?status=${encodeURIComponent(status)}`);
+      if (!rows.length) {
+        $('wdBody').innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--muted)">لا توجد طلبات بهذه الحالة.</td></tr>';
+        return;
+      }
+      $('wdBody').innerHTML = rows.map((w) => {
+        const actions = [];
+        if (w.status === 'pending') actions.push(`<button class="ok" onclick="wdAction('${w.id}','approve')">موافقة</button>`);
+        if (w.status === 'approved') actions.push(`<button class="ok" onclick="wdAction('${w.id}','paid')">تم الدفع</button>`);
+        if (w.status === 'pending' || w.status === 'approved') actions.push(`<button class="bad" onclick="wdReject('${w.id}')">رفض</button>`);
+        return `<tr>
+          <td class="ltr">${esc(fmtUsd(w.amount_micro))}</td>
+          <td>${esc(w.method)}</td>
+          <td class="ltr">${esc(w.destination)}</td>
+          <td><span class="pill ${esc(w.status)}">${esc(w.status)}</span></td>
+          <td>${esc(fmtDate(w.created_at))}</td>
+          <td><div class="row">${actions.join('') || '—'}</div></td>
+        </tr>`;
+      }).join('');
+    }
+
+    window.wdAction = async (id, action) => {
+      try {
+        await api(`/admin/withdrawals/${id}/${action}`, { method: 'POST' });
+        showMsg(`تم تنفيذ ${action} بنجاح.`);
+        await Promise.all([loadWithdrawals(), loadStats()]);
+      } catch (e) { showMsg(e.message, 'err'); }
+    };
+
+    window.wdReject = async (id) => {
+      const note = prompt('سبب الرفض (اختياري):', '') ?? '';
+      try {
+        await api(`/admin/withdrawals/${id}/reject`, { method: 'POST', body: JSON.stringify({ note }) });
+        showMsg('تم رفض الطلب وإرجاع المبلغ إلى رصيد المستخدم.');
+        await Promise.all([loadWithdrawals(), loadStats()]);
+      } catch (e) { showMsg(e.message, 'err'); }
+    };
+
+    async function lookupUser() {
+      const id = $('lookupUserId').value.trim();
+      if (!id) return;
+      try {
+        const d = await api(`/admin/users/${encodeURIComponent(id)}`);
+        const u = d.user;
+        const btn = u.status === 'active'
+          ? `<button class="bad" onclick="toggleBlock('${u.id}','block')">حظر الحساب</button>`
+          : `<button class="ok" onclick="toggleBlock('${u.id}','unblock')">رفع الحظر</button>`;
+        $('userResult').innerHTML = `
+          <div class="card" style="background:var(--surface-2)">
+            <div class="row" style="justify-content:space-between">
+              <div>
+                <strong class="ltr">${esc(u.phone)}</strong>
+                <span class="pill ${esc(u.status)}">${esc(u.status)}</span>
+                <div class="stat-sub">المتاح: ${esc(fmtUsd(u.balance_micro))} | المعلّق: ${esc(fmtUsd(u.pending_micro))} | إجمالي الأرباح: ${esc(fmtUsd(u.lifetime_earned_micro))}</div>
+              </div>
+              ${btn}
+            </div>
+          </div>`;
+      } catch (e) { showMsg(e.message, 'err'); }
+    }
+
+    window.toggleBlock = async (id, action) => {
+      try {
+        await api(`/admin/users/${id}/${action}`, { method: 'POST' });
+        showMsg(action === 'block' ? 'تم حظر الحساب.' : 'تم رفع الحظر.');
+        await Promise.all([lookupUser(), loadStats()]);
+      } catch (e) { showMsg(e.message, 'err'); }
+    };
+
+    async function loadLedger() {
+      const userId = $('ledgerUserId').value.trim();
+      const limit = $('ledgerLimit').value;
+      const qs = new URLSearchParams({ limit });
+      if (userId) qs.set('userId', userId);
+      const rows = await api(`/admin/ledger?${qs}`);
+      if (!rows.length) {
+        $('ledgerBody').innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--muted)">لا توجد قيود.</td></tr>';
+        return;
+      }
+      $('ledgerBody').innerHTML = rows.map((r) => `<tr>
+        <td>${esc(r.id)}</td>
+        <td class="ltr" style="font-size:11px">${esc(r.user_id)}</td>
+        <td>${esc(r.kind)}</td>
+        <td class="ltr">${esc(fmtUsd(r.amount_micro))}</td>
+        <td class="ltr">${esc(fmtUsd(r.balance_after))}</td>
+        <td class="ltr" style="font-size:11px">${esc(r.ref)}</td>
+        <td>${esc(fmtDate(r.created_at))}</td>
+      </tr>`).join('');
+    }
+
+    async function connect() {
+      state.apiUrl = $('apiUrl').value.trim().replace(/\/+$/, '');
+      state.adminKey = $('adminKey').value.trim();
+      if (!state.apiUrl || state.adminKey.length < 32) {
+        return showMsg('أدخل رابط الخادم ومفتاح الإدارة (32 حرفاً فأكثر).', 'err');
+      }
+      try {
+        await loadStats();
+        sessionStorage.setItem('maksaab_api_url', state.apiUrl);
+        sessionStorage.setItem('maksaab_admin_key', state.adminKey);
+        $('panel').classList.remove('hidden');
+        $('logoutBtn').classList.remove('hidden');
+        clearMsg();
+        await Promise.all([loadWithdrawals(), loadLedger()]);
+      } catch (e) { showMsg(`فشل الاتصال: ${e.message}`, 'err'); }
+    }
+
+    $('connectBtn').onclick = connect;
+    $('logoutBtn').onclick = () => {
+      sessionStorage.removeItem('maksaab_admin_key');
+      state.adminKey = '';
+      $('adminKey').value = '';
+      $('panel').classList.add('hidden');
+      $('logoutBtn').classList.add('hidden');
+    };
+    $('refreshStatsBtn').onclick = () => loadStats().catch((e) => showMsg(e.message, 'err'));
+    $('refreshWdBtn').onclick = () => loadWithdrawals().catch((e) => showMsg(e.message, 'err'));
+    $('wdStatus').onchange = () => loadWithdrawals().catch((e) => showMsg(e.message, 'err'));
+    $('lookupUserBtn').onclick = lookupUser;
+    $('refreshLedgerBtn').onclick = () => loadLedger().catch((e) => showMsg(e.message, 'err'));
+    $('saveFxBtn').onclick = async () => {
+      const rate = Number($('fxInput').value);
+      try {
+        const s = await api('/admin/settings/exchange-rate', { method: 'POST', body: JSON.stringify({ usdToIqd: rate }) });
+        renderSettings(s);
+        showMsg('تم تحديث سعر الصرف وإعادة حساب الحد الأدنى.');
+        await loadStats();
+      } catch (e) { showMsg(e.message, 'err'); }
+    };
+
+    document.querySelectorAll('.tab').forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll('.tab').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const target = btn.dataset.tab;
+        document.querySelectorAll('main > section').forEach((sec) => {
+          sec.classList.toggle('hidden', sec.id !== `tab-${target}`);
+        });
+      };
+    });
+
+    if (state.adminKey.length >= 32) connect();
+  </script>
+</body>
+</html>

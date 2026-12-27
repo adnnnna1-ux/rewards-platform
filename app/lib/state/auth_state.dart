@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import '../core/config.dart';
 import '../data/api_client.dart';
+import '../services/integrity_service.dart';
 
 enum AuthStatus { unknown, signedOut, signedIn }
 
@@ -21,7 +22,8 @@ class AuthState extends ChangeNotifier {
   Future<void> completeLogin(String firebaseIdToken) async {
     final deviceId = await const AndroidId().getId() ?? '';
     if (deviceId.length < 8) throw ApiException('تعذّر التعرف على الجهاز.');
-    await api.login(firebaseIdToken, deviceId);
+    final integrityToken = await IntegrityService.requestToken(deviceId);
+    await api.login(firebaseIdToken, deviceId, integrityToken: integrityToken);
     status = AuthStatus.signedIn;
     notifyListeners();
   }

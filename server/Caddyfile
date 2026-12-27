@@ -1,0 +1,27 @@
+{$DOMAIN} {
+  encode gzip
+
+  header {
+    Strict-Transport-Security "max-age=31536000; includeSubDomains"
+    X-Content-Type-Options "nosniff"
+    X-Frame-Options "DENY"
+    Referrer-Policy "strict-origin-when-cross-origin"
+  }
+
+  # Static legal pages required by Google Play Console
+  handle_path /legal/* {
+    root * /srv/site
+    file_server
+  }
+
+  # Static admin panel (API calls still require x-admin-key)
+  handle_path /ops/* {
+    root * /srv/admin
+    file_server
+  }
+
+  # NestJS API
+  handle {
+    reverse_proxy api:3000
+  }
+}

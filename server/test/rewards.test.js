@@ -233,3 +233,58 @@ test('PlayIntegrityService skips when disabled and requires valid token when ena
     delete process.env.PLAY_INTEGRITY_ENABLED;
   }
 });
+
+test('WalletService ping, getStats, getUserDetail, and listLedger work as expected', async () => {
+  const userId = '11111111-1111-4111-8111-111111111111';
+  const fakeDb = {
+    async query(sql) {
+      if (sql === 'select 1') return { rowCount: 1, rows: [{ '?column?': 1 }] };
+      if (sql.includes('total_liability_micro')) {
+        return { rowCount: 1, rows: [{ total_users: 10, active_users: 9, blocked_users: 1, total_liability_micro: 5000000 }] };
+      }
+      if (sql.includes('pending_count')) {
+        return {
+          rowCount: 1,
+          rows: [{ pending_count: 1, pending_micro: 2000000, approved_count: 0, approved_micro: 0, paid_count: 2, paid_micro: 15000000, rejected_count: 1 }],
+        };
+      }
+      if (sql.includes('gross_offer_revenue_micro')) {
+        return { rowCount: 1, rows: [{ gross_offer_revenue_micro: 80000000, net_user_rewards_micro: 20000000 }] };
+      }
+      if (sql.includes('select usd_to_iqd')) {
+        return { rowCount: 1, rows: [{ usd_to_iqd: 1300, min_withdraw_iqd: 10000, updated_at: new Date('2026-12-26T00:00:00.000Z') }] };
+      }
+      if (sql.includes('select id, phone, balance_micro, status')) {
+        return { rowCount: 1, rows: [{ id: userId, phone: '+9647701234567', balance_micro: 1000000, status: 'active', created_at: new Date() }] };
+      }
+      if (sql.includes('pending_micro from withdrawals')) {
+        return { rowCount: 1, rows: [{ pending_micro: 2000000 }] };
+      }
+      if (sql.includes('lifetime_earned_micro from ledger')) {
+        return { rowCount: 1, rows: [{ lifetime_earned_micro: 3000000 }] };
+      }
+      if (sql.includes('from withdrawals where user_id')) return { rowCount: 0, rows: [] };
+      if (sql.includes('from ledger')) return { rowCount: 1, rows: [{ id: 1, user_id: userId, amount_micro: 500000, kind: 'offer' }] };
+      throw new Error(`Unexpected SQL: ${sql}`);
+    },
+  };
+  const svc = new WalletService(fakeDb);
+  const ping = await svc.ping();
+  assert.equal(ping.status, 'ok');
+
+  const stats = await svc.getStats();
+  assert.equal(stats.users.total, 10);
+  assert.equal(stats.revenue.grossOfferRevenueMicro, 80000000);
+  assert.equal(stats.revenue.netUserRewardsMicro, 20000000);
+  assert.equal(stats.revenue.estimatedPlatformShareMicro, 60000000);
+  assert.equal(stats.withdrawals.paidCount, 2);
+
+  const detail = await svc.getUserDetail(userId);
+  assert.equal(detail.user.pending_micro, 2000000);
+  assert.equal(detail.user.lifetime_earned_micro, 3000000);
+
+  const ledgerAll = await svc.listLedger(undefined, 50);
+  assert.equal(ledgerAll.length, 1);
+  const ledgerUser = await svc.listLedger(userId, 50);
+  assert.equal(ledgerUser.length, 1);
+});

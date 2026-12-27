@@ -75,10 +75,22 @@ export class PostbackController {
   }
 }
 
+@Controller('health')
+@SkipThrottle()
+export class HealthController {
+  constructor(private wallet: WalletService) {}
+
+  @Get()
+  check() { return this.wallet.ping(); }
+}
+
 @Controller('admin')
 @UseGuards(AdminGuard)
 export class AdminController {
   constructor(private wallet: WalletService) {}
+
+  @Get('stats')
+  stats() { return this.wallet.getStats(); }
 
   @Get('settings')
   settings() { return this.wallet.getSettings(); }
@@ -98,9 +110,20 @@ export class AdminController {
   @Post('withdrawals/:id/reject')
   reject(@Param('id', ParseUUIDPipe) id: string, @Body() d: NoteDto) { return this.wallet.reject(id, d.note); }
 
+  @Get('users/:id')
+  userDetail(@Param('id', ParseUUIDPipe) id: string) { return this.wallet.getUserDetail(id); }
+
   @Post('users/:id/block')
   block(@Param('id', ParseUUIDPipe) id: string) { return this.wallet.blockUser(id); }
 
   @Post('users/:id/unblock')
   unblock(@Param('id', ParseUUIDPipe) id: string) { return this.wallet.unblockUser(id); }
+
+  @Get('ledger')
+  ledger(
+    @Query('userId', new ParseUUIDPipe({ optional: true })) userId?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.wallet.listLedger(userId, limit ? Number(limit) : 100);
+  }
 }

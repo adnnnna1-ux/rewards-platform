@@ -271,4 +271,110 @@ export class WalletService {
     this.log.log(`AUDIT user id=${id} status=active`);
     return r.rows[0];
   }
+
+  async ping() {
+    await this.db.query('select 1');
+    return { status: 'ok', timestamp: new Date().toISOString() };
+  }
+
+  async getStats() {
+    const users = await this.db.query(
+      `select
+         count(*)::int as total_users,
+         count(*) filter (where status = 'active')::int as active_users,
+         count(*) filter (where status = 'blocked')::int as blocked_users,
+         coalesce(sum(balance_micro), 0)::bigint as total_liability_micro
+       from users`,
+    );
+    const withdrawals = await this.db.query(
+      `select
+         count(*) filter (where status = 'pending')::int as pending_count,
+         coalesce(sum(amount_micro) filter (where status = 'pending'), 0)::bigint as pending_micro,
+         count(*) filter (where status = 'approved')::int as approved_count,
+         coalesce(sum(amount_micro) filter (where status = 'approved'), 0)::bigint as approved_micro,
+         count(*) filter (where status = 'paid')::int as paid_count,
+         coalesce(sum(amount_micro) filter (where status = 'paid'), 0)::bigint as paid_micro,
+         count(*) filter (where status = 'rejected')::int as rejected_count
+       from withdrawals`,
+    );
+    const ledger = await this.db.query(
+      `select
+         coalesce(sum(case when kind = 'offer' then amount_micro when kind = 'offer_reversal' then amount_micro else 0 end), 0)::bigint as net_user_rewards_micro,
+         coalesce(sum(case when kind = 'offer' then coalesce((meta->>'revenue')::bigint, 0) else 0 end), 0)::bigint as gross_offer_revenue_micro
+       from ledger`,
+    );
+    const grossRevenue = Number(ledger.rows[0]?.gross_offer_revenue_micro || 0);
+    const netUserRewards = Number(ledger.rows[0]?.net_user_rewards_micro || 0);
+    return {
+      users: {
+        total: Number(users.rows[0]?.total_users || 0),
+        active: Number(users.rows[0]?.active_users || 0),
+        blocked: Number(users.rows[0]?.blocked_users || 0),
+        totalLiabilityMicro: Number(users.rows[0]?.total_liability_micro || 0),
+      },
+      withdrawals: {
+        pendingCount: Number(withdrawals.rows[0]?.pending_count || 0),
+        pendingMicro: Number(withdrawals.rows[0]?.pending_micro || 0),
+        approvedCount: Number(withdrawals.rows[0]?.approved_count || 0),
+        approvedMicro: Number(withdrawals.rows[0]?.approved_micro || 0),
+        paidCount: Number(withdrawals.rows[0]?.paid_count || 0),
+        paidMicro: Number(withdrawals.rows[0]?.paid_micro || 0),
+        rejectedCount: Number(withdrawals.rows[0]?.rejected_count || 0),
+      },
+      revenue: {
+        grossOfferRevenueMicro: grossRevenue,
+        netUserRewardsMicro: netUserRewards,
+        estimatedPlatformShareMicro: Math.max(0, grossRevenue - netUserRewards),
+      },
+      settings: await this.getSettings(),
+    };
+  }
+
+  async getUserDetail(id: string) {
+    const u = await this.db.query('select id, phone, balance_micro, status, created_at from users where id=$1', [id]);
+    if (!u.rowCount) throw new NotFoundException('user');
+    const pending = await this.db.query(
+      "select coalesce(sum(amount_micro), 0)::bigint as pending_micro from withdrawals where user_id=$1 and status in ('pending','approved')",
+      [id],
+    );
+    const earned = await this.db.query(
+      "select coalesce(sum(amount_micro), 0)::bigint as lifetime_earned_micro from ledger where user_id=$1 and kind in ('offer','offer_reversal')",
+      [id],
+    );
+    const wds = await this.db.query(
+      'select id, amount_micro, method, destination, status, note, created_at, updated_at from withdrawals where user_id=$1 order by created_at desc limit 50',
+      [id],
+    );
+    const ledger = await this.db.query(
+      'select id, amount_micro, kind, ref, balance_after, meta, created_at from ledger where user_id=$1 order by id desc limit 50',
+      [id],
+    );
+    return {
+      user: {
+        ...u.rows[0],
+        pending_micro: Number(pending.rows[0]?.pending_micro || 0),
+        lifetime_earned_micro: Number(earned.rows[0]?.lifetime_earned_micro || 0),
+      },
+      withdrawals: wds.rows,
+      ledger: ledger.rows,
+    };
+  }
+
+  async listLedger(userId?: string, limit = 100) {
+    const safeLimit = Math.min(Math.max(Math.trunc(Number(limit) || 100), 1), 200);
+    if (userId) {
+      return this.db
+        .query(
+          'select id, user_id, amount_micro, kind, ref, balance_after, meta, created_at from ledger where user_id=$1 order by id desc limit $2',
+          [userId, safeLimit],
+        )
+        .then((r) => r.rows);
+    }
+    return this.db
+      .query(
+        'select id, user_id, amount_micro, kind, ref, balance_after, meta, created_at from ledger order by id desc limit $1',
+        [safeLimit],
+      )
+      .then((r) => r.rows);
+  }
 }
