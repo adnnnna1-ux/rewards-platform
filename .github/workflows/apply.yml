@@ -24,11 +24,7 @@ jobs:
           channel: stable
 
       - name: Apply scripts
-        run: |
-          python3 apply_integrity_nonce.py
-          python3 apply_android_integrity.py
-          python3 apply_direct_tasks_server.py
-          python3 apply_direct_tasks_app.py
+        run: python3 apply_google_login.py
 
       - name: Test server
         working-directory: server
@@ -57,6 +53,5 @@ jobs:
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git add -u
-          git add app/packages app/lib server/src
-          git commit -m "Apply integrity nonce, Android integrity and direct tasks"
+          git commit -m "Add Google sign-in"
           git push
